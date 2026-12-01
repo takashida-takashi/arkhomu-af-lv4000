@@ -50,6 +50,9 @@
     const controls = node("div", "planner-af-controls");
     const status = node("p", "planner-hint");
     status.setAttribute("role", "status");
+    document.addEventListener("hako-af:planner-native-status", event => {
+      if (dialog.open && pending && typeof event.detail === "string") status.textContent = event.detail;
+    });
     const retry = button("所持AFを再読み込み", () => request(undefined, true));
     retry.hidden = true;
 

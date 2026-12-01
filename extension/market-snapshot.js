@@ -31,8 +31,6 @@
   const seasonKey = "hakoAf4000:official-season-end";
   const skillLevelsPrefix = "hakoAf4000:planner-levels:";
   let levelNotice;
-  let pendingLevelTargets;
-  let lastLevelTargetAttempt = 0;
   let guildBrowseSequence = 0;
   const earlyMatings = [];
   let watchMatings = false;
@@ -117,17 +115,7 @@
     }) }));
   }
 
-  document.addEventListener("hako-af:read-planner-level-targets", () => {
-    publishLevelTargets();
-    const notice = readLevelRecord("notice") ?? levelNotice;
-    const now = Date.now();
-    if (notice?.targets && notice.added && now - notice.at < 2 * 60 * 60 * 1000 || pendingLevelTargets ||
-        now - lastLevelTargetAttempt < 60_000 || typeof globalThis.$fetch !== "function") return;
-    lastLevelTargetAttempt = now;
-    // The same read-only catalogue as the game's skill encyclopedia; no level-up operation.
-    pendingLevelTargets = Promise.resolve().then(() => globalThis.$fetch("/api/skill-levels/notice", { retry: 0, timeout: 8000 }))
-      .catch(() => {}).finally(() => { pendingLevelTargets = null; });
-  });
+  document.addEventListener("hako-af:read-planner-level-targets", publishLevelTargets);
 
   function observePlannerSkillLevels(url, query, response) {
     Promise.resolve(response).then(payload => {
@@ -284,6 +272,7 @@
             invokingOperation = signature;
             response = Reflect.apply(target, thisArg, args);
           } finally { invokingOperation = previous; }
+          globalThis.hakoAfPlannerNative?.observe(args[0], response);
           if (args[0] === "/api/guild-dungeons/browse") observeGuildBrowse(args[1], response);
           if (args[0] === "/api/pvp/season") observeOfficialSeason(response);
           if (["/api/skill-levels", "/api/skill-levels/mine", "/api/skill-levels/notice", "/api/skill-levels/notice-levels"].includes(args[0])) {

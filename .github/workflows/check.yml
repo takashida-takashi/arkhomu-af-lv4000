@@ -32,7 +32,9 @@ jobs:
           node tests/forecast-target.cjs
           node tests/artifact-variants.cjs
           node tests/artifact-favorites.cjs
+          node tests/native-sort-stability.cjs
           node tests/explore-priority.cjs
+          node tests/explore-favorites.cjs
           node tests/name-suggestions.cjs
           node tests/gacha-fill.cjs
           node tests/op-insights.cjs
@@ -54,6 +56,8 @@ jobs:
           node tests/guild-hidden.cjs
           node tests/guild-global-order.cjs
           node tests/monster-guards.cjs
+          node tests/mating-shortcut.cjs
+          node tests/planner-native-data.cjs
           node scripts/build-userscripts.cjs --pages
           for script in dist/pages/*.js dist/pages/safari/*.js dist/pages/calculator/*.js; do
             node --check "$script"

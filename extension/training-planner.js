@@ -190,7 +190,7 @@
 
     function readCatalog() {
       clearTimeout(timeout);
-      timeout = setTimeout(() => renderCatalog?.(), 2500);
+      timeout = setTimeout(() => renderCatalog?.(), 60_000);
       document.dispatchEvent(new Event("hako-af:read-training-planner"));
     }
 
@@ -218,6 +218,11 @@
         }
       }
       renderCatalog?.();
+    });
+
+    document.addEventListener("hako-af:planner-native-status", event => {
+      if (!dialog?.open || typeof event.detail !== "string") return;
+      for (const hint of dialog.querySelectorAll('[role="status"]')) hint.textContent = event.detail;
     });
 
     document.addEventListener("hako-af:training-description", event => {
@@ -1025,7 +1030,8 @@
 
     function scan() {
       const home = /^\/(?:f\/?|)$/.test(location.pathname);
-      const active = home && enabled();
+      const overlay = /^\/(?:f\/)?encyclopedia\/?$/.test(location.pathname) && location.hash === hash;
+      const active = (home || overlay) && enabled();
       if (!active) {
         for (const launch of document.querySelectorAll(launchSelector)) launch.remove();
         dialog?.close();

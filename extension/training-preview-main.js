@@ -167,9 +167,8 @@
   function loadInventory(store, start) {
     if (!store || store.isArtifactsLoaded) return;
     let loading = inventoryLoads.get(store);
-    if (!loading && start && typeof store.fetchArtifacts === "function") {
-      // The standard equipment screen uses this same loader. Only the picker open/retry action can start it.
-      loading = Promise.resolve().then(() => store.fetchArtifacts()).catch(() => {}).finally(() => inventoryLoads.delete(store));
+    if (!loading && start && globalThis.hakoAfPlannerNative?.prepareArtifacts) {
+      loading = Promise.resolve().then(() => globalThis.hakoAfPlannerNative.prepareArtifacts(store)).catch(() => {}).finally(() => inventoryLoads.delete(store));
       inventoryLoads.set(store, loading);
     }
     return loading;
@@ -515,7 +514,7 @@
       detail: JSON.stringify({ id: request.id, ...payload })
     }));
     try {
-      const loading = loadout && store?.isEquippedArtifactsLoaded ? undefined : loadInventory(store, !loadout && request.load === true);
+      const loading = loadout && store?.isEquippedArtifactsLoaded ? undefined : loadInventory(store, loadout || request.load === true);
       const [data] = await Promise.all([readMasters?.(build, "game-config"), loading]);
       const power = data?.["game-config"]?.artifact?.power;
       if (loadout) {
@@ -525,7 +524,7 @@
       }
       if (current !== artifactRequest) return;
       if (!store?.isArtifactsLoaded) {
-        reply({ loadFailed: true, error: "所持AFの全件を読み込めませんでした。" });
+        reply({ loadFailed: true, error: "本体のAF画面で全件を読み込み、再読み込みしてください。" });
         return;
       }
       const source = inventory(store.allArtifacts);

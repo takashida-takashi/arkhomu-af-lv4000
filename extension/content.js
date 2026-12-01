@@ -76,6 +76,7 @@
   const nativeChoices = new Map();
   const savedNativeChoices = new Map();
   const restoredNativeSorts = new WeakMap();
+  const nativeSortEditing = new WeakSet();
   const nativePreferencesPrefix = "hakoAf4000:artifact-sort:";
   const keepControls = new WeakMap();
   const sectionMarkers = new WeakMap();
@@ -759,6 +760,7 @@
     if (type === "explore" && !modes.has(type)) {
       const saved = extrasApi?.get("hakoAf4000:explore-filter");
       if (Array.isArray(saved?.root?.children)) Object.assign(state, saved);
+      state.autoFavorite = saved?.autoFavorite !== false;
     }
     if (SCOPES.has(type) && !modes.has(type)) {
       const saved = extrasApi?.get(nativePreferencesPrefix + type);
@@ -769,8 +771,8 @@
     modes.set(type, state);
     const onChange = () => {
       if (type === "explore") {
-        const { root, useForecast, showUnknown, sortKey, sortDirection } = state;
-        extrasApi?.save("hakoAf4000:explore-filter", { root, useForecast, showUnknown, sortKey, sortDirection });
+        const { root, useForecast, showUnknown, sortKey, sortDirection, autoFavorite } = state;
+        extrasApi?.save("hakoAf4000:explore-filter", { root, useForecast, showUnknown, sortKey, sortDirection, autoFavorite });
       }
       if (type === "gacha") setGridPlan(type, listPlan(type, state));
       requestScan();
@@ -798,8 +800,9 @@
   }
 
   function configureNativeSort(select, type, state) {
-    if (!select) return;
-    select.dataset.ha4NativeSort = type;
+    // Leave native mobile pickers untouched until selection commits or focus leaves.
+    if (!select || nativeSortEditing.has(select)) return;
+    if (select.dataset.ha4NativeSort !== type) select.dataset.ha4NativeSort = type;
     let sumOption = select.querySelector(`option[value="${NATIVE_SUM}"]`);
     if (!sumOption || select.firstElementChild !== sumOption) {
       const selected = select.selectedOptions[0];
@@ -837,8 +840,9 @@
       }
     }
     const native = nativeChoices.get(type);
-    if (extensionSort(native?.key)) select.value = native.key;
-    else if (!extensionSort(select.value)) {
+    if (extensionSort(native?.key)) {
+      if (select.value !== native.key) select.value = native.key;
+    } else if (!extensionSort(select.value)) {
       const key = select.value;
       if (native?.key !== key) nativeChoices.set(type, { key, metric: nativeMetric(key) });
     }
@@ -1237,6 +1241,7 @@
     for (const select of document.querySelectorAll("select[data-ha4-native-sort]")) {
       const scope = select.dataset.ha4NativeSort;
       if (!extras || extras.enabled(isMarketList(scope) ? "market" : "inventory")) continue;
+      if (nativeSortEditing.has(select)) continue;
       const option = select.querySelector(`option[value="${NATIVE_SUM}"]`);
       const selected = select.value;
       option?.remove();
@@ -1378,12 +1383,25 @@
     pendingDetail = { ...item, power: item.power.n, before, until: performance.now() + 3000 };
     requestScan();
   }, true);
+  function finishNativeSortInteraction(event) {
+    const select = event.target;
+    if (select instanceof HTMLSelectElement && nativeSortEditing.delete(select)) requestScan();
+  }
+  for (const name of ["pointerdown", "focusin", "keydown"]) document.addEventListener(name, event => {
+    const select = event.target;
+    if (!(select instanceof HTMLSelectElement) || !select.dataset.ha4NativeSort) return;
+    if (name === "keydown" && ["Escape", "Tab"].includes(event.key)) finishNativeSortInteraction(event);
+    else nativeSortEditing.add(select);
+  }, true);
+  document.addEventListener("focusout", finishNativeSortInteraction, true);
   function nativeSortChanged(event) {
     const select = event.target;
     if (!(select instanceof HTMLSelectElement) || !select.dataset.ha4NativeSort) return;
     const type = select.dataset.ha4NativeSort;
     if (extensionSort(select.value)) event.stopImmediatePropagation();
     if (event.type === "change") {
+      nativeSortEditing.delete(select);
+      restoredNativeSorts.set(select, type);
       const prior = nativeChoices.get(type);
       const previous = extensionSort(select.value) ? prior?.previous ?? prior?.key : null;
       nativeChoices.set(type, { key: select.value, metric: nativeMetric(select.value), previous });

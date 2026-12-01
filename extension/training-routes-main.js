@@ -35,7 +35,7 @@
   let mothers = new Set();
   let legacyParents = [];
   let flexCandidate;
-  let quickAttempt;
+  let legacyMatingPage;
   let previousRows;
   let protectedRows = new Map();
   const matingRecords = new Map();
@@ -337,7 +337,6 @@
     }
     const message = [...new Set(warnings.filter(Boolean))].join("\n\n");
     const accepted = !message || window.confirm(`拡張育成ルート　${operation}の確認\n\n${message}\n\n続けますか？`);
-    if (!accepted) stopQuick();
     return accepted;
   }
   globalThis.hakoAfMonsterGuards?.add(guardMonsterOperation);
@@ -352,8 +351,6 @@
   const dialogSelector = '[role="dialog"],[role="alertdialog"],[data-base-modal-root]';
   // The game's BaseModal blocks clicks for the first 350 ms, including programmatic ones.
   const modalReadyDelay = 360;
-  const dialogHeading = (dialog, heading) => [...dialog.querySelectorAll("h2,h3,[role=heading]")]
-    .some(title => heading.test(title.textContent.trim()) && title.getClientRects().length);
 
   function topGameModal() {
     let top;
@@ -365,75 +362,8 @@
     return top;
   }
 
-  function findDialogButton(root, label, heading) {
-    const dialogs = root?.matches(dialogSelector) ? [root, ...root.querySelectorAll(dialogSelector)] :
-      document.querySelectorAll(dialogSelector);
-    for (const dialog of dialogs) {
-      if (!dialogHeading(dialog, heading)) continue;
-      const button = [...dialog.querySelectorAll("button")].find(button =>
-        button.closest(dialogSelector) === dialog && buttonText(button) === label && visibleButton(button));
-      if (button) return button;
-    }
-  }
-
-  function stopQuick() {
-    const attempt = quickAttempt;
-    quickAttempt = null;
-    clearInterval(attempt?.timer);
-  }
-
-  function newUiButton(attempt) {
-    if (!attempt.root.isConnected || attempt.instance.isUnmounted) return;
-    for (const vnode of walk(attempt.instance.subTree, true)) {
-      const button = element(vnode);
-      if (button?.tagName === "BUTTON" && visibleButton(button) &&
-          ["確認へ →", "継承合成する"].includes(buttonText(button))) return button;
-    }
-  }
-
-  function quickStep(attempt) {
-    if (quickAttempt !== attempt) return;
-    const structured = !!attempt.ctx;
-    const parents = structured ? attempt.ctx.matingSlots?.map(parentId) : legacyParents;
-    if (!enabled || performance.now() >= attempt.deadline || location.pathname !== attempt.path ||
-        JSON.stringify(parents?.map(String)) !== attempt.parents) {
-      stopQuick();
-      return;
-    }
-    if (attempt.candidateId) {
-      if (String(attempt.ctx.selectedCandidateId ?? "") !== attempt.candidateId || !attempt.ctx.isInheritanceMode) {
-        if (attempt.selectionReady) stopQuick();
-        return;
-      }
-      attempt.selectionReady = true;
-    }
-    const modal = topGameModal();
-    if (modal !== attempt.modal) {
-      attempt.modal = modal;
-      attempt.modalOpenedAt = performance.now();
-    }
-    if (modal && performance.now() - attempt.modalOpenedAt < modalReadyDelay) return;
-    const trim = findDialogButton(modal, "次へ（継承選択）", /^永久化スキルを選別$/);
-    const unused = findDialogButton(modal, "このまま進む", /^(継承枠が余っています|継承スキルが引き継がれません)$/);
-    const next = attempt.newUi ? newUiButton(attempt) : attempt.flow ? document.querySelector(".fx-matflow__next") :
-      findDialogButton(modal, "内容を確認 →", /^継承するスキル \/ パッシブを選択$/);
-    const finish = structured ? buttonText(next) === "継承合成する" && next :
-      findDialogButton(modal, "この内容で合成する", /^合成内容の最終確認$/);
-    const advance = structured && buttonText(next) !== "確認へ →" ? null : next;
-    const button = [trim, unused, finish, advance].find(item =>
-      visibleButton(item) && (!modal || modal.contains(item)) && !attempt.steps.has(buttonText(item)));
-    if (button) {
-      attempt.steps.add(buttonText(button));
-      // Both new layouts can show the unused-slot dialog after the final click.
-      if (button === finish && !structured || button === unused && attempt.finalClicked) stopQuick();
-      if (button === finish) attempt.finalClicked = true;
-      button.click();
-    }
-  }
-
   document.addEventListener("click", event => {
     if (!event.isTrusted || !enabled) return;
-    stopQuick();
     if (!mothers.size || !/^\/(?:f\/)?mating(?:\/|$)/.test(location.pathname)) return;
     const button = clickedButton(event);
     const classic = buttonText(button) === "このホムンクルスを継承生成する";
@@ -449,12 +379,24 @@
     const material = parents.find(id => !mothers.has(id));
     const materialGeneration = generation(records.get(material));
     if (materialGeneration == null || materialGeneration >= 1000) return;
-    const attempt = { ...context, path: location.pathname, parents: JSON.stringify(parents),
-      steps: new Set(), deadline: performance.now() + 10000 };
-    attempt.timer = setInterval(() => quickStep(attempt), 60);
-    quickAttempt = attempt;
+    const instance = context?.instance ?? legacyMatingPage;
+    globalThis.hakoAfMatingShortcut?.run({ instance, button, event, ctx: context?.ctx, candidateId: candidate?.candidateId,
+      bulk: (ctx, legacy) => {
+        const scope = matingScope(parents, context?.root ?? instance);
+        let active = scope.bulk;
+        try { active &&= localStorage.getItem(bulkKey) !== "off"; } catch { /* Use the default. */ }
+        if (active) {
+          if (ctx) applyBulk(ctx, scope);
+          else {
+            scope.locked = new Set([...records.values()].flatMap(record => {
+              const meta = record.meta ?? record.t_user_monsters?.meta;
+              return Array.isArray(meta?.inheritance_locked_skills) ? meta.inheritance_locked_skills : [];
+            }));
+            legacy(scope);
+          }
+        }
+      } });
   }, true);
-  document.addEventListener("keydown", event => { if (event.isTrusted && event.key === "Escape") stopQuick(); }, true);
 
   document.addEventListener("hako-af:read-training-unique", async event => {
     const source = event.target;
@@ -489,13 +431,7 @@
     return route;
   }
 
-  function matingSkills(anchor, parentIds, panel = anchor) {
-    let control = anchor.querySelector(':scope > [data-ha4="training-active-route"]');
-    if (!routes.size) {
-      control?.remove();
-      matingChoices.delete(panel);
-      return { skills: savedSkills, specific: false };
-    }
+  function matingScope(parentIds, panel) {
     const parents = [...new Set((parentIds ?? []).filter(id => id != null && id !== "").map(String))].sort();
     const parentRoutes = [...new Set(parents.map(id => targets.get(id)?.routeId).filter(id => routes.has(id)))];
     const parentSignature = JSON.stringify(parents);
@@ -507,8 +443,20 @@
     const route = routes.get(selected);
     const skills = selected === bothParentRoutes
       ? new Set(parentRoutes.flatMap(id => [...routes.get(id).skills])) : route?.skills ?? savedSkills;
-    const scope = { skills, reserved: route?.reserved, specific: !!route,
-      bulk: parentRoutes.includes(selected), parentSignature, selected };
+    return { skills, reserved: route?.reserved, specific: !!route,
+      bulk: parentRoutes.includes(selected), parentSignature, selected, combined };
+  }
+
+  function matingSkills(anchor, parentIds, panel = anchor) {
+    let control = anchor.querySelector(':scope > [data-ha4="training-active-route"]');
+    if (!routes.size) {
+      control?.remove();
+      matingChoices.delete(panel);
+      return { skills: savedSkills, specific: false };
+    }
+    const scope = matingScope(parentIds, panel);
+    const { parentSignature, selected, combined } = scope;
+    const route = routes.get(selected);
     const signature = JSON.stringify([parentSignature, selected, combined, [...routes].map(([id, item]) => [id, item.name, item.group])]);
     if (control?.dataset.routeSignature === signature) return scope;
     control?.remove();
@@ -948,8 +896,9 @@
   function read(name, instance, props, root, translate, dependencies, readThrough) {
     if (!instance || !root?.getClientRects().length) return;
     if (props?.ctx?.matingSlots) rememberMatingRecords(props.ctx.matingSlots);
+    if (name === "mating") { legacyMatingPage = instance; return; }
     if (name === "FlexMatingCandidates") {
-      flexCandidate = props;
+      flexCandidate = { ...props, instance, root };
       if (props?.ctx) readCandidateButtons(instance, props, root);
       return;
     }
@@ -963,5 +912,5 @@
   globalThis.hakoAfTrainingRoutesMain = globalThis[singleton] = { read, readMonster, legacyMating, rememberOwned,
     readSkillState, applySkillStates, orderedSkillIds,
     rememberLegacyAuto: (element, key) => legacyAutoKeys.set(element, key),
-    accepts: name => matingComponents.has(name) || grantComponents.has(name) || name === "FlexMatingCandidates" };
+    accepts: name => matingComponents.has(name) || grantComponents.has(name) || name === "FlexMatingCandidates" || name === "mating" };
 })();

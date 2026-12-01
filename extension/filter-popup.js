@@ -231,6 +231,14 @@
     keepActions.append(keepShown, clearKept);
     body.append(presetControls);
     if (!custom) body.append(mode.wrapper);
+    if (typeof state.autoFavorite === "boolean") {
+      dialog.setAttribute("data-ha4-explore-filter", "");
+      dialog.addEventListener("close", onChange);
+      const favorite = toggle("一致したAFを自動でお気に入り登録", state.autoFavorite, checked => {
+        state.autoFavorite = checked;onChange();
+      });
+      body.append(favorite.wrapper, element("small", "section-description", "フィルター画面を閉じると、探索結果全体の一致したAFを登録します。条件がない場合や判定不能の場合は登録しません。OFFにしても登録済みのお気に入りは解除しません。"));
+    }
     body.append(sortControls);
     if (!custom) body.append(viewControl, keepActions);
     body.append(active);

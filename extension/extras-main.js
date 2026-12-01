@@ -630,18 +630,20 @@
     const scope = current.kind === "boss" && !Array.isArray(result.summary?.items) ? result.rewards : result.summary;
     const items = scope?.items;
     if (!Array.isArray(items)) return;
+    const extraItems = current.kind === "boss" ? [
+      result.summary?.firstClearItems ?? result.rewards?.firstClearItems,
+      result.summary?.clearItems
+    ] : [];
+    const favorites = [items, ...extraItems].flatMap(entries => Array.isArray(entries)
+      ? entries.map(item => item?._artifact?.is_favorite ? item.id : "") : []).join("|");
     const cached = dropCache.get(items);
-    if (cached?.powerVersion === powerVersion && cached?.size === items.length && cached?.nameVersion === itemMasters) {
+    if (cached?.powerVersion === powerVersion && cached?.size === items.length && cached?.nameVersion === itemMasters && cached.favorites === favorites) {
       if (cached.rows.length) requestPower();
       return cached;
     }
     const rows = [];
     const seen = new Set();
     let total = 0;
-    const extraItems = current.kind === "boss" ? [
-      result.summary?.firstClearItems ?? result.rewards?.firstClearItems,
-      result.summary?.clearItems
-    ] : [];
     for (const entries of [items, ...extraItems]) {
       if (!Array.isArray(entries)) continue;
       for (const item of entries) {
@@ -656,7 +658,7 @@
     }
     if (rows.length) requestPower();
     const itemNames = [...new Set(items.filter(item => !item?._artifact).map(item => exploreItemName(item)).filter(Boolean))];
-    const summary = { powerVersion, size: items.length, rows, total, itemNames, nameVersion: itemMasters };
+    const summary = { powerVersion, size: items.length, rows, total, itemNames, nameVersion: itemMasters, favorites };
     dropCache.set(items, summary);
     return summary;
   }

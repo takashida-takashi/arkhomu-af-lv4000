@@ -10,9 +10,11 @@
   let cached;
   let readAt = 0;
 
-  function readMasters(buildId, requiredKind) {
+  function readMasters(buildId, requiredKind, refresh = false) {
+    const merge = data => globalThis.hakoAfPlannerNative?.merge(data, buildId) ?? data;
+    cached = merge(cached);
     const requested = cached?.[requiredKind];
-    if (cached?.buildId === buildId && Date.now() - readAt < 60_000 &&
+    if (!refresh && cached?.buildId === buildId && Date.now() - readAt < 60_000 &&
         (!requiredKind || (Array.isArray(requested) ? requested.length : requested))) return Promise.resolve(cached);
     return pending ??= new Promise((resolve, reject) => {
       let db, tx, finished = false;
@@ -61,10 +63,10 @@
         tx.onabort = () => finish(null, tx.error);
       };
     }).then(result => {
-      cached = result;
+      cached = merge(result);
       readAt = Date.now();
-      return result;
-    }).catch(() => null).finally(() => { pending = null; });
+      return cached;
+    }).catch(() => merge(null)).finally(() => { pending = null; });
   }
 
   function isPublic(master) {
@@ -294,8 +296,6 @@
     angel: "天使", mythical: "幻獣", mysterious: "神秘", magical_beast: "魔獣", god: "神"
   };
   let plannerCatalog;
-  let plannerTaxonomy;
-  let pendingTaxonomy;
 
   async function effectFormatter() {
     const factory = await getEffectReaders?.();
@@ -308,29 +308,6 @@
       throw new Error("Native skill effect formatter unavailable");
     }
     return (skill, passive) => run(() => passive ? tool.formatPassiveSkillEffects(skill) : tool.formatActiveSkillEffects(skill));
-  }
-
-  async function readPlannerTaxonomy(data) {
-    if (plannerTaxonomy && plannerTaxonomy.buildId === data.buildId) return plannerTaxonomy;
-    return pendingTaxonomy ??= Promise.all(["categories", "tags"].map(async kind => {
-      const cached = data[`skill-${kind}`];
-      if (cached?.labels) return cached;
-      // These small public dictionaries are needed even before visiting the encyclopedia.
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
-      try {
-        const response = await fetch(`/api/skills/${kind}`, {
-          cache: "force-cache", credentials: "omit", redirect: "error", signal: controller.signal
-        });
-        const value = response.ok ? await response.json() : null;
-        return value?.labels && !Array.isArray(value.labels) ? value : null;
-      } catch { return null; }
-      finally { clearTimeout(timer); }
-    })).then(([categories, tags]) => {
-      const result = { buildId: data.buildId, categories, tags };
-      if (categories && tags) plannerTaxonomy = result;
-      return result;
-    }).finally(() => { pendingTaxonomy = null; });
   }
 
   function translated(translate, ...keys) {
@@ -457,14 +434,17 @@
     const properties = document.getElementById("__nuxt")?.__vue_app__?.config?.globalProperties;
     const buildId = properties?.$config?.public?.buildId ?? properties?.$nuxt?.$config?.public?.buildId ??
       globalThis.__NUXT__?.config?.public?.buildId;
-    const data = await readMasters(buildId);
+    let data = await readMasters(buildId, undefined, true);
+    try {
+      data = await globalThis.hakoAfPlannerNative?.prepareCatalog(() => readMasters(buildId, undefined, true), data) ?? data;
+    } catch { /* Keep already-read data when the native view cannot open. */ }
     const reply = detail => document.dispatchEvent(new CustomEvent("hako-af:training-planner-data", { detail }));
     if (!data?.monsters?.length || !data.skills?.length || !data.passives?.length || typeof properties?.$t !== "function") {
       reply("");
       return;
     }
     if (plannerCatalog?.data !== data || !plannerCatalog.hasSkillTaxonomy) {
-      const taxonomy = await readPlannerTaxonomy(data);
+      const taxonomy = { categories: data["skill-categories"], tags: data["skill-tags"] };
       let formatEffects;
       try { formatEffects = await effectFormatter(); } catch { /* Search still works with the translated descriptions. */ }
       plannerCatalog = { data, ...plannerData(data, key => properties.$t(key), taxonomy, formatEffects) };

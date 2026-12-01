@@ -33,6 +33,10 @@
   const titleModals = new Set(["ProfileChatStyleSettingsModal", "FlexChatStyleDialog"]);
   let currentExplore;
   let explorePlan;
+  const exploreFavorites = globalThis.hakoAfExploreFavorites?.create(() => {
+    currentExplore?.instance.proxy?.$forceUpdate();
+    document.dispatchEvent(new Event("hako-af:grid-rendered"));
+  });
   const latestPlans = new Map();
   let inventorySection = -1;
   let gameConfig;
@@ -451,7 +455,8 @@
         view.cache = null;
         return null;
       }
-      if (view.cache?.source === source && view.cache.plan === plan && view.cache.power === powerConfig) return view.cache;
+      const favorites = favoriteSignature(source, plan.root);
+      if (view.cache?.source === source && view.cache.plan === plan && view.cache.power === powerConfig && view.cache.favorites === favorites) return view.cache;
       const rule = viewRule(plan);
       const records = source.map(original => {
         const artifact = original._artifact;
@@ -484,7 +489,7 @@
         const sort = plan.sort ? measure(record, plan.sort.key, plan.sort.forecast) : null;
         cards.set(record.original, { sort, matches: record.matches });
       }
-      return view.cache = { source, plan, power: powerConfig, items, pages, cards };
+      return view.cache = { source, plan, power: powerConfig, favorites, items, pages, cards };
     };
     const nativeSorted = descriptor.get.bind(sorted);
     const nativeSize = () => size.value;
@@ -546,6 +551,7 @@
   }
 
   document.addEventListener("hako-af:apply-explore", event => {
+    exploreFavorites?.stop();
     try { explorePlan = JSON.parse(event.detail); } catch { return; }
     if (currentExplore) {
       currentExplore.page = 1;
@@ -582,6 +588,7 @@
     let foundDropTotal = false;
     let foundAnalysis = false;
     let exploreGrid;
+    let favoriteResult;
     const presets = stores?.get("artifactPresets");
     const decomposeState = {
       ready: presets?.isReady === true && Array.isArray(presets.presets),
@@ -763,6 +770,8 @@
               explorePlan = null;
             }
             exploreGrid = view.toolbar.parentElement?.querySelector(":scope > .fx-item-grid,:scope > .grid");
+            favoriteResult = { view, result: props?.result ?? stores?.get("exploreResult")?.current?.result,
+              kind: props?.kind ?? stores?.get("exploreResult")?.current?.kind };
             view.toolbar.dispatchEvent(new CustomEvent("hako-af:drops", { bubbles: true, detail: JSON.stringify({ rows: drops.rows, itemNames: drops.itemNames }) }));
           }
         }
@@ -873,6 +882,24 @@
       }
     }
     readGuildDungeon?.finish?.();
+    const favoritePlan = explorePlan, favoriteView = favoriteResult?.view, favoriteSource = favoriteResult?.result;
+    const favoriteOwner = stores?.get("userProfile")?.profile?.id;
+    const favoriteRule = favoritePlan && viewRule(favoritePlan);
+    const favoriteInputs = favoriteSource && [
+      favoriteSource.summary?.items ?? (favoriteResult.kind === "boss" ? favoriteSource.rewards?.items : null),
+      ...(favoriteResult.kind === "boss" ? [favoriteSource.summary?.firstClearItems ?? favoriteSource.rewards?.firstClearItems,
+        favoriteSource.summary?.clearItems] : [])
+    ].filter(Array.isArray);
+    exploreFavorites?.update(favoriteView && favoriteInputs && {
+      source: favoriteSource, inputs: favoriteInputs, plan: favoritePlan, revision: planRevision, owner: favoriteOwner, store: stores?.get("userItems"),
+      enabled: favoritePlan?.enabled === true && favoritePlan.autoFavorite !== false && favoriteRule?.active && !favoriteRule.error,
+      matches: item => favoriteRule.check(dropMetrics(snapshot(item._artifact), cachedPower(item._artifact))).result,
+      valid: () => /^\/(?:f\/)?explore-result\/?$/.test(location.pathname) && currentExplore === favoriteView &&
+        !document.querySelector('dialog[data-ha4-explore-filter][open]') &&
+        explorePlan === favoritePlan && favoriteView.toolbar.isConnected &&
+        (favoriteView.instance.props?.result ?? stores?.get("exploreResult")?.current?.result) === favoriteSource &&
+        stores?.get("userProfile")?.profile?.id === favoriteOwner
+    });
     extras?.skipExploreLogs(root, stores, summaryShown);
     for (const owner of expeditionOwners) expeditionNative?.sync(owner);
     if (matingPage) trainingRoutes?.legacyMating(legacyMatingParents);

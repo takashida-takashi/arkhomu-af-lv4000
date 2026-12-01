@@ -768,6 +768,7 @@
       const { state } = ui.panel;
       if (ui.mode.value !== settings.paging) ui.mode.value = settings.paging;
       const plan = { enabled: true, root: state.root, useForecast: state.useForecast, showUnknown: state.showUnknown,
+        autoFavorite: state.autoFavorite !== false,
         sort: state.sortKey ? { key: state.sortKey, direction: state.sortDirection, forecast: state.useForecast } : null,
         paging: settings.paging, groups: settings.groups, itemPriorities: itemPriorities(settings.itemPriorities), candidates: settings.candidates };
       applyExplore(plan);
