@@ -1,6 +1,11 @@
 "use strict";
 
 const screenshots = {
+  "title-skin-contest": {
+    title: "新しい称号の入手条件を確認する",
+    filename: "title-skin-contest.png",
+    steps: [[6, 15, "称号の色・エフェクトを確認"], [6, 58, "選択した称号の入手条件と集計時点を確認"]]
+  },
   "stat-compensation": {
     title: "変更前後の換算結果を確認する",
     filename: "stat-compensation.jpg",

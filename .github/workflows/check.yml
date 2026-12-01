@@ -31,6 +31,7 @@ jobs:
           node tests/desktop-update.cjs
           node tests/forecast-target.cjs
           node tests/artifact-variants.cjs
+          node tests/artifact-favorites.cjs
           node tests/explore-priority.cjs
           node tests/name-suggestions.cjs
           node tests/gacha-fill.cjs
@@ -49,6 +50,7 @@ jobs:
           node tests/training-order.cjs
           node tests/planner-limits.cjs
           node tests/guild-filter-state.cjs
+          node tests/guild-tags.cjs
           node tests/guild-hidden.cjs
           node tests/guild-global-order.cjs
           node tests/monster-guards.cjs

@@ -14,6 +14,8 @@ const classic = { effect: { refs: [] }, parent: flex };
 const expected = [["B",0],["D",1],["A",2],["C",3]];
 assert.deepEqual(plain(scope.api.nativeOrder(flex,groups,deps)),expected);
 assert.deepEqual(plain(scope.api.nativeOrder(classic,groups,deps)),expected);
+assert.deepEqual(plain(scope.api.nativeOrder(flex,groups,deps,{nodeType:8})),expected,
+  "A teleported flex dialog's comment root cannot interrupt other display modules");
 raw._value = [c,a,d,b];
 assert.deepEqual(plain(scope.api.nativeOrder(flex,groups,deps)),[["C",0],["A",1],["D",2],["B",3]],"Follow native sort changes");
 raw._value = [b,d,a,c,make("unrelated")];

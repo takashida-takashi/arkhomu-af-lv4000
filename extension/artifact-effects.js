@@ -82,11 +82,12 @@
       .map(({ key, value }) => [key, Number(value), stars(key)]);
     const prefix = artifact.prefix;
     const variant = typeof prefix === "string" ? prefix.startsWith("真・") ? "shin" : prefix.startsWith("極・") ? "goku" : "normal" : null;
-    return { level, parameters, effects, ...(variant == null ? {} : { variant }) };
+    return { level, parameters, effects, notFavorite: !artifact.is_favorite, ...(variant == null ? {} : { variant }) };
   }
 
   function readEffects(snapshot) {
     const metrics = new Map();
+    if (typeof snapshot.notFavorite === "boolean") metrics.set("not_favorite", { n: Number(snapshot.notFavorite), unit: "", fixed: true });
     if (["normal", "shin", "goku"].includes(snapshot.variant)) {
       for (const variant of ["shin", "goku"]) metrics.set("variant:" + variant, { n: Number(snapshot.variant === variant), unit: "", fixed: true });
     }
@@ -124,6 +125,7 @@
   }
 
   function optionFor(key) {
+    if (key === "not_favorite") return { label: "お気に入りを除外", group: "basic", unit: "", kind: "flag", sortable: false };
     if (key === "variant:shin" || key === "variant:goku") {
       return { label: key === "variant:shin" ? "真・" : "極・", group: "basic", unit: "", kind: "flag", sortable: false };
     }

@@ -109,7 +109,7 @@
     return { groups: best.map(group => group.map(item => item.id)), upper };
   }
 
-  function start({ dependencies, readThrough, currentPlan, project }) {
+  function start({ dependencies, readThrough, currentPlan, project, favoriteSignature }) {
     const panels = new WeakMap();
     const roots = new WeakMap();
     const notify = () => document.dispatchEvent(new Event("hako-af:grid-rendered"));
@@ -131,11 +131,12 @@
           state.projection = null;
           return original;
         }
-        if (state.projection?.original !== original || state.projection.plan !== plan) {
+        const favorites = favoriteSignature?.(original, plan.root);
+        if (state.projection?.original !== original || state.projection.plan !== plan || state.projection.favorites !== favorites) {
           const report = plan.error
             ? { items: [], total: original.length, matched: 0, unknown: 0, metrics: [] }
             : project(original, plan, state.power);
-          state.projection = { original, plan, report };
+          state.projection = { original, plan, report, favorites };
         }
         return state.projection.report.items;
       })) return;

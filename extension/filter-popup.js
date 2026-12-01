@@ -4,7 +4,7 @@
   const names = globalThis.hakoAfFeatureNames;
   const { getTarget, normalize } = globalThis.hakoAf4000;
   const { groups } = globalThis.hakoAfEffects;
-  const { activeGroup, minimumMatches, isVariant, supportsAbsence } = globalThis.hakoAfListRules;
+  const { activeGroup, minimumMatches, isFlag, supportsAbsence } = globalThis.hakoAfListRules;
   const PRESET_PREFIX = "af-filter-preset:";
   const SHARE_FORMAT = "hako-af-filter";
   let openPopup;
@@ -23,7 +23,7 @@
     }
     let visited = 0;
     const metric = key => typeof key === "string" && (fields ? fields.has(key) :
-      /^(power|rate_sum|variant:(?:shin|goku)|(?:stat_|trait:)[\w-]{1,128})$/.test(key));
+      /^(power|rate_sum|not_favorite|variant:(?:shin|goku)|(?:stat_|trait:)[\w-]{1,128})$/.test(key));
     function readNumber(value) {
       if (value == null || value === "") return "";
       if ((typeof value === "number" || (typeof value === "string" && value.trim())) && Number.isFinite(Number(value))) {
@@ -65,7 +65,7 @@
         }
         annotation.absent = true;
       }
-      if (isVariant(node.key)) return { key: node.key, min: "", max: "", stars: "", ...annotation };
+      if (isFlag(node.key)) return { key: node.key, min: "", max: "", stars: "", ...annotation };
       const stars = node.stars == null ? "" : String(node.stars);
       if (stars && !/^[1-5]$/.test(stars)) throw new Error("★の数は1～5で指定してください。");
       return { key: node.key, min: readNumber(node.min), max: readNumber(node.max), stars, ...annotation };
@@ -73,7 +73,7 @@
     return {
       name: typeof data.name === "string" ? data.name.trim().slice(0, 48) : "",
       root: readNode(data.root, 0), useForecast: data.useForecast !== false, showUnknown: data.showUnknown === true,
-      sortKey: metric(data.sortKey) && !isVariant(data.sortKey) && fields?.get(data.sortKey)?.sortable !== false ? data.sortKey : "",
+      sortKey: metric(data.sortKey) && !isFlag(data.sortKey) && fields?.get(data.sortKey)?.sortable !== false ? data.sortKey : "",
       sortDirection: data.sortDirection === "asc" ? "asc" : "desc",
       highlightSections: data.highlightSections !== false
     };
@@ -187,7 +187,7 @@
     search.setAttribute("aria-label", search.placeholder);
     const active = element("section", "selected");
     const selectedRows = element("div", "selected-rows");
-    active.append(selectedRows);
+    active.append(selectedRows, element("small", "section-description", "同じ項目は条件行の「＋」で追加できます。「×」はその1行だけを削除します。"));
     const sectionBar = inventory ? element("div") : null;
     const sectionSettings = inventory ? element("details", "section-settings") : null;
     const sectionFields = inventory ? element("div", "section-fields") : null;
@@ -253,6 +253,7 @@
     let counts = new Map();
     let matchingIds = [];
     const rendered = new Map();
+    const conditionElements = new WeakMap();
     const thresholds = new Map();
     const expanded = new Map();
     let targetGroup = state.root;
@@ -348,7 +349,7 @@
     });
     copyPreset.addEventListener("click", async () => {
       const preset = currentPreset();
-      const needsCurrentFormat = node => isVariant(node.key) || node.sectionPage || node.absent || node.children?.some(needsCurrentFormat);
+      const needsCurrentFormat = node => isFlag(node.key) || node.sectionPage || node.absent || node.children?.some(needsCurrentFormat);
       const version = needsCurrentFormat(preset.root) ? 2 : 1;
       shareText.value = JSON.stringify({ format: shareFormat, version, name: presetName.value.trim(), ...preset });
       updatePresetButtons();
@@ -520,12 +521,29 @@
       const { label } = option;
       const row = element("div", "condition");
       row.dataset.ha4Condition = condition.key;
+      conditionElements.set(condition, row);
       row.append(element("strong", "condition-name", label));
       renderValues(row, condition, option);
+      const add = button("＋", "duplicate-condition");
+      add.setAttribute("aria-label", label + "をもう1件追加");
+      add.title = "同じ項目をこの階層に追加";
+      add.addEventListener("click", () => {
+        const copy = structuredClone(condition);
+        group.children.splice(group.children.indexOf(condition) + 1, 0, copy);
+        updateSelected();
+        conditionElements.get(copy)?.querySelector(".ha4-condition-value,input,button")?.focus();
+        onChange();
+      });
       const remove = button("×", "remove");
       remove.setAttribute("aria-label", label + "の条件を外す");
-      remove.addEventListener("click", () => setCondition(condition.key, false, group));
-      row.append(remove);
+      remove.addEventListener("click", () => {
+        group.children = group.children.filter(child => child !== condition);
+        updateSelected();
+        onChange();
+      });
+      const actions = element("span", "condition-actions");
+      actions.append(add, remove);
+      row.append(actions);
       return row;
     }
 

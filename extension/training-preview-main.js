@@ -4,7 +4,7 @@
   if (globalThis.hakoAfFrameContext?.active === false) return;
   const readMasters = globalThis.hakoAfTrainingSources?.readMasters;
   const { readSnapshot, artifactPower } = globalThis.hakoAfEffects;
-  const { POWER, SUM, dropMetrics, metricValue, viewRule } = globalThis.hakoAfListRules;
+  const { POWER, SUM, dropMetrics, metricValue, isFlag, viewRule } = globalThis.hakoAfListRules;
   const { getTarget } = globalThis.hakoAf4000;
   const stats = ["hp", "atk", "mtk", "def", "mdf", "spd", "lck", "cri", "cdmg"];
   const core = stats.slice(0, 6);
@@ -218,7 +218,7 @@
       const snapshot = readSnapshot(af);
       const power = artifactPower(af, powerConfig);
       const metrics = dropMetrics(snapshot, power);
-      for (const key of metrics.metrics.keys()) counts.set(key, (counts.get(key) ?? 0) + 1);
+      for (const [key, value] of metrics.metrics) if (!isFlag(key) || value.n === 1) counts.set(key, (counts.get(key) ?? 0) + 1);
       const status = rule.check(metrics);
       if (status.unknown) unknown++;
       if (status.result === true) matched++;

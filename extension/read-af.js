@@ -11,7 +11,7 @@
   delete globalThis.hakoAfExtrasMain;
   delete globalThis.hakoAfHiddenTitles;
   delete globalThis.hakoAfPartyShareMain;
-  const { POWER, SUM, OP_STAR, sumRates, dropMetrics, metricValue, viewRule, orderItems } = globalThis.hakoAfListRules;
+  const { POWER, SUM, OP_STAR, sumRates, dropMetrics, metricValue, favoriteSignature, viewRule, orderItems } = globalThis.hakoAfListRules;
   const starSorts = new Map();
   document.addEventListener("hako-af:op-sort", event => {
     try {
@@ -231,10 +231,11 @@
           : powerConfig ? item => cachedPower(item._artifact) : null;
         const protection = state.scope === "decompose" ? state.decomposeState : null;
         const cache = state.cache;
+        const favorites = favoriteSignature(source, plan.root);
         if (!cache || cache.source !== source || cache.plan !== plan || cache.revision !== planRevision ||
-            cache.protection !== protection?.signature) {
+            cache.protection !== protection?.signature || cache.favorites !== favorites) {
           const result = rawProjection(source, plan, powerOf, protection);
-          state.cache = { source, plan, revision: planRevision, protection: protection?.signature };
+          state.cache = { source, plan, revision: planRevision, protection: protection?.signature, favorites };
           state.result = result;
           state.source = source;
         }
@@ -340,7 +341,7 @@
   }
 
   const gachaSets = globalThis.hakoAfGachaSets?.start({
-    dependencies, readThrough, currentPlan: () => planFor("gacha"),
+    dependencies, readThrough, favoriteSignature, currentPlan: () => planFor("gacha"),
     project: (items, plan, power) => rawProjection(items, plan, power, null, true)
   });
 

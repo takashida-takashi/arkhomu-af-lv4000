@@ -6,7 +6,7 @@
   const names = globalThis.hakoAfFeatureNames;
   const { getTarget, normalize, levelFrom, valueFrom, ratio, projected, text } = globalThis.hakoAf4000;
   const { parameters, readEffects, optionFor, groups } = globalThis.hakoAfEffects;
-  const { POWER, SUM, DROP, CONVERSION, OP_STAR, sumRates, dropMetrics, metricValue, isVariant, viewRule, orderItems } = globalThis.hakoAfListRules;
+  const { POWER, SUM, DROP, CONVERSION, OP_STAR, sumRates, dropMetrics, metricValue, isFlag, viewRule, orderItems } = globalThis.hakoAfListRules;
   const conditionRows = globalThis.hakoAfConditionRows;
   const OWN = "[data-ha4]";
   const DETAIL = ".fx-item-detail,.item-detail-panel";
@@ -993,7 +993,7 @@
     };
     add(POWER);
     add(SUM);
-    for (const key of ["variant:shin", "variant:goku"]) add(key);
+    for (const key of ["not_favorite", "variant:shin", "variant:goku"]) add(key);
     for (const key of Object.keys(parameters)) add("stat_" + key);
     if (SCOPES.has(type) || type === "auction" || type === "trade" || type === "explore") {
       for (const [key, label, category] of standardTraits) add("trait:" + key, label, category);
@@ -1143,7 +1143,7 @@
       : `${scope} · ${active || checked ? `${resultLabel} ${matched} / ${total}件` : `読み込み ${total}件`}${unknownStatus}${protectedStatus}${keptStatus}`;
     const counts = new Map();
     for (const { metrics } of items) {
-      for (const [key, metric] of metrics) if (!isVariant(key) || metric.n === 1) counts.set(key, (counts.get(key) ?? 0) + 1);
+      for (const [key, metric] of metrics) if (!isFlag(key) || metric.n === 1) counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     panel.refresh(listOptions(items, nativeSort, conditionRows(state.root), type, report, state.sortKey), counts, {
       active: active || checked, matched, unknown: discard || checked || type === "gacha" ? 0 : unknown, message, resultLabel,

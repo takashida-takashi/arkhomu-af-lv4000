@@ -185,6 +185,8 @@
     } catch { /* Keep filtering available when saved data or storage cannot be read. */ }
     const dismissed = globalThis.hakoAfGuildDungeonHidden?.createStore(personal);
     const hiddenUI = dismissed && globalThis.hakoAfGuildDungeonHidden.controls(dismissed, changed);
+    const tags = globalThis.hakoAfGuildDungeonTags?.createStore(personal);
+    const tagUI = tags && globalThis.hakoAfGuildDungeonTags.controls(tags, changed);
     const panels = new Map();
     const snapshots = new WeakMap();
     let badgeId = 0;
@@ -194,7 +196,7 @@
       try {
         const value = JSON.stringify({ format: options.shareFormat, version: 2, root: state.root,
           showUnknown: state.showUnknown, sortKey: state.sortKey, sortDirection: state.sortDirection,
-          combineNations: state.combineNations, hideFinished: state.hideFinished, ...dismissed?.serialize() });
+          combineNations: state.combineNations, hideFinished: state.hideFinished, ...dismissed?.serialize(), ...tags?.serialize() });
         if (value !== lastSaved) localStorage.setItem(storageKey, value);
         lastSaved = value;
         saveFailed = false;
@@ -242,6 +244,7 @@
 
     function clear(list, panel) {
       panel.popup.remove();
+      panel.displayDialog.close();panel.displayDialog.remove();
       panel.toolbar.remove();
       panel.finishedHeading?.remove();
       nationLayout(list, panel, [], false);
@@ -261,7 +264,7 @@
       for (const [list, panel] of panels) {
         if (!isEnabled() || !list.isConnected || !list.matches(listSelector)) clear(list, panel);
       }
-      if (!isEnabled()) { hiddenUI?.scan(false);return; }
+      if (!isEnabled()) { hiddenUI?.scan(false);tagUI?.scan(false);return; }
       const group = activeGroup(state.root, undefined, isActive);
       const error = validationError(group);
       const active = !error && group.children.length > 0;
@@ -278,6 +281,15 @@
           toolbar.dataset.ha4 = "guild-filter-toolbar";
           const status = document.createElement("small");
           status.setAttribute("role", "status");
+          const visibleCount = document.createElement("small");visibleCount.dataset.ha4 = "guild-visible-count";visibleCount.setAttribute("role", "status");
+          const displayDialog = document.createElement("dialog");displayDialog.dataset.ha4 = "guild-display-dialog";displayDialog.setAttribute("aria-label", "ギルダンの表示設定");
+          const displayHead = document.createElement("header"), displayTitle = document.createElement("h2"), displayClose = document.createElement("button");
+          displayTitle.textContent = "ギルダンの表示設定";displayClose.type = "button";displayClose.dataset.ha4 = "guild-tag-action";displayClose.textContent = "閉じる";displayClose.addEventListener("click", () => displayDialog.close());
+          displayHead.append(displayTitle, displayClose);
+          const displayOptions = document.createElement("div");displayOptions.dataset.ha4 = "guild-display-options";
+          displayDialog.append(displayHead, displayOptions);
+          const displayButton = document.createElement("button");displayButton.type = "button";displayButton.dataset.ha4 = "guild-display-button";displayButton.textContent = "表示設定";
+          displayButton.addEventListener("click", () => { if (!displayDialog.isConnected) document.body.append(displayDialog);displayDialog.showModal(); });
           const pendingToggle = document.createElement("button");
           pendingToggle.type = "button";
           pendingToggle.dataset.ha4 = "guild-pending-toggle";
@@ -304,8 +316,9 @@
             state.hideFinished = !state.hideFinished;
             changed();
           });
-          toolbar.append(popup.element, combineLabel, finishedToggle, pendingToggle, status);
-          panel = { popup, toolbar, status, pendingToggle, combine, finishedToggle };
+          displayOptions.append(combineLabel, finishedToggle, pendingToggle, status);
+          toolbar.append(popup.element, displayButton, visibleCount);
+          panel = { popup, toolbar, status, pendingToggle, combine, finishedToggle, displayDialog, displayOptions, visibleCount };
           panels.set(list, panel);
         }
         if (panel.toolbar.parentElement !== list) {
@@ -315,7 +328,7 @@
         }
         const rows = [...list.querySelectorAll(rowSelector)].map(readRow);
         if (dismissed?.observe(rows.map(row => row.data))) persist();
-        hiddenUI?.toolbar(panel.toolbar);
+        hiddenUI?.toolbar(panel.toolbar, panel.displayOptions);
         panel.combine.checked = state.combineNations;
         nationLayout(list, panel, rows, state.combineNations);
         const counts = new Map();
@@ -323,6 +336,8 @@
         let matched = 0;
         let pending = 0;
         let finished = 0, visibleFinished = 0, manuallyHidden = 0;
+        const tagRows = [];
+        let tagVisible = 0;
         for (const row of rows) {
           const { el, data } = row;
           row.finished = data.todayClosed === "1";
@@ -337,7 +352,10 @@
           const unknownShown = result === null && state.showUnknown;
           const ignored = dismissed?.has(data);
           if (ignored) manuallyHidden++;
-          const visible = (result === true || unknownShown) && !(state.hideFinished && row.finished) && !ignored;
+          const eligible = (result === true || unknownShown) && !(state.hideFinished && row.finished) && !ignored;
+          if (eligible) tagRows.push(data);
+          const visible = eligible && (!tags || tags.matches(data.id));
+          if (visible) tagVisible++;
           if (visible && row.finished) visibleFinished++;
           el.toggleAttribute("data-ha4-guild-hidden", !visible);
           const heading = groupHeader(el);
@@ -358,6 +376,7 @@
             if (rate.textContent !== label) rate.textContent = label;
           } else rate?.remove();
         }
+        tagUI?.toolbar(panel.toolbar, tagRows, panel.displayOptions);
         for (const [heading, visible] of headers) heading.toggleAttribute(emptyGroupAttribute, !visible);
         const sorting = listSort(list, state);
         const order = sorting.key && (sorting.direction === "asc" ? 1 : -1);
@@ -400,8 +419,12 @@
           (active ? `・判定済み ${rows.length - pending}件（一致 ${matched}件）・未確認 ${pending}件` : ""))) +
           (state.hideFinished && finished ? `・終了 ${finished}件を非表示` : "") +
           (manuallyHidden ? `・個別非表示 ${manuallyHidden}件` : "") +
+          (tags?.selected ? `・タグで ${tagVisible}件表示` : "") +
           (saveFailed ? "・条件を保存できませんでした" : "");
         if (panel.status.textContent !== summary) panel.status.textContent = summary;
+        const visibleLabel = error ? "条件エラー" : saveFailed ? "保存失敗" : `${tagVisible}件`;
+        if (panel.visibleCount.textContent !== visibleLabel) panel.visibleCount.textContent = visibleLabel;
+        panel.visibleCount.title = summary;panel.visibleCount.setAttribute("aria-label", `${tagVisible}件表示。${summary}`);
         panel.pendingToggle.hidden = pending === 0;
         const pressed = String(state.showUnknown);
         if (panel.pendingToggle.getAttribute("aria-pressed") !== pressed) {
@@ -418,10 +441,11 @@
         });
       }
       hiddenUI?.scan(true);
+      tagUI?.scan(true);
     }
     globalThis.addEventListener?.("storage", event => {
       if (event.key !== storageKey && event.key !== null) return;
-      try { dismissed?.load(JSON.parse(localStorage.getItem(storageKey)) ?? {});scan(); } catch { /* Keep the current choices. */ }
+      try { const value = JSON.parse(localStorage.getItem(storageKey)) ?? {};dismissed?.load(value);tags?.load(value);scan(); } catch { /* Keep the current choices. */ }
     });
     return { scan };
   }

@@ -11,7 +11,7 @@ function load() {
   vm.createContext(scope);
   for (const file of ["feature-names.js", "list-rules.js", "filter-popup.js", "guild-dungeon-hidden.js", "guild-dungeon-filter.js"]) {
     let source = fs.readFileSync(path.join(__dirname, "../extension", file), "utf8");
-    if (file === "guild-dungeon-filter.js") source = source.replace("return { scan };", "return { scan, state, changed, dismissed };");
+    if (file === "guild-dungeon-filter.js") source = source.replace("return { scan };", "return { scan, state, changed, dismissed, evaluate, evaluateGroup };");
     vm.runInContext(source, scope);
   }
   return scope.hakoAfGuildDungeonFilter.start(() => true);
@@ -51,4 +51,15 @@ for (const bad of ["{bad json", JSON.stringify({ format: "wrong", version: 2, ro
   JSON.stringify({ format: "hako-guild-dungeon-filter", version: 2, root: { join: "or", children: [{ key: "unknown", value: "x" }] } })]) {
   values.set(key, bad);assert.equal(load().state.root.children.length, 0);
 }
-console.log("Guild filter state: nested AND/OR/count, difficulty comparisons, exclusions, sorting, unknowns, reset, presets and storage failures passed.");
+const duplicateRoot = { join: "and", children: [
+  { key: "mobEnemies", value: "ファフニール" }, { key: "mobEnemies", value: "ヴォイドコレクター" }
+] };
+current.state.root = duplicateRoot;current.changed();
+assert.deepEqual(plain(load().state.root), duplicateRoot, "Sibling conditions with the same field survive restart independently");
+const matches = (names, root) => current.evaluateGroup({ mobEnemies: { names, complete: true } }, root, false, undefined, current.evaluate);
+assert.equal(matches(["ファフニール"], duplicateRoot), false);
+assert.equal(matches(["ファフニール", "ヴォイドコレクター"], duplicateRoot), true);
+assert.equal(matches(["ファフニール"], { ...duplicateRoot, join: "or" }), true);
+assert.equal(matches(["ヴォイドコレクター"], { ...duplicateRoot, join: "count", minimum: 2 }), false);
+assert.equal(matches(["ファフニール", "ヴォイドコレクター"], { ...duplicateRoot, join: "count", minimum: 2 }), true);
+console.log("Guild filter state: duplicate sibling fields, nested AND/OR/count, difficulty comparisons, exclusions, sorting, unknowns, reset, presets and storage failures passed.");

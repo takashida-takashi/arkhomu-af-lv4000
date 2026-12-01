@@ -88,13 +88,23 @@
     return key === "variant:shin" || key === "variant:goku";
   }
 
+  function isFlag(key) {
+    return isVariant(key) || key === "not_favorite";
+  }
+
+  function favoriteSignature(source, root) {
+    const used = node => node?.key === "not_favorite" || node?.children?.some(used);
+    if (!used(root)) return;
+    return JSON.stringify(source.filter(item => item?._artifact?.is_favorite).map(item => item.id));
+  }
+
   function supportsAbsence(key) {
     return isVariant(key) || key.startsWith("trait:") || key.startsWith("stat_");
   }
 
   function evaluate(item, condition, forecast) {
     const metric = item.metrics.get(condition.key);
-    if (isVariant(condition.key)) return metric ? (metric.n === 1) !== (condition.absent === true) : null;
+    if (isFlag(condition.key)) return metric ? (metric.n === 1) !== (condition.absent === true) : null;
     if (condition.absent === true) return metric ? false : item.complete ? true : null;
     if (!metric) return item.complete && condition.key !== POWER ? false : null;
     if (condition.stars) {
@@ -171,7 +181,7 @@
       }
       return node.children.map(validationError).find(Boolean);
     }
-    if (!isVariant(node.key) && !node.absent && node.min && node.max && Number(node.min) > Number(node.max)) {
+    if (!isFlag(node.key) && !node.absent && node.min && node.max && Number(node.min) > Number(node.max)) {
       return "下限は上限以下にしてください。";
     }
   }
@@ -225,6 +235,6 @@
   }
 
   globalThis.hakoAfListRules = Object.freeze({ POWER, SUM, DROP, CONVERSION, OP_STAR, sumRates, dropMetrics, metricValue,
-    activeGroup, minimumMatches, isVariant, supportsAbsence, evaluateGroup, validationError, viewRule, orderItems,
+    activeGroup, minimumMatches, isVariant, isFlag, favoriteSignature, supportsAbsence, evaluateGroup, validationError, viewRule, orderItems,
     itemPriorities, dropType, dropGroup });
 })();

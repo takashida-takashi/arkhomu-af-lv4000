@@ -69,13 +69,13 @@
       dialog.querySelector('[data-ha4="guild-hidden-entries"]').replaceChildren(...(rows.length ? rows : [el("p", null, "個別に非表示にしたギルダンはありません。") ]));
       dialog.lastElementChild.disabled = !rows.length;
     }
-    function toolbar(parent) {
+    function toolbar(parent, options = parent) {
       let ui = notices.get(parent);
       if (!ui) {
         const manage = button("", management), notice = el("div", "guild-hidden-notice");
         notice.setAttribute("role", "status");const text = el("span");
         notice.append(text, button("確認した", () => { store.updated.clear();changed(); }));
-        parent.append(manage, notice);ui = { manage, notice, text };notices.set(parent, ui);
+        options.append(manage);parent.append(notice);ui = { manage, notice, text };notices.set(parent, ui);
       }
       const caption = `個別非表示（${store.hidden.size}件）`;
       if (ui.manage.textContent !== caption) ui.manage.textContent = caption;

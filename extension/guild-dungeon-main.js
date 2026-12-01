@@ -22,7 +22,7 @@
   function nativeOrder(instance, groups, dependencies, list) {
     const grouped = entries(groups);
     const container = list?.querySelector?.(listSelector) ?? list;
-    const selected = [...container?.querySelectorAll("select") ?? []].find(select => !select.closest("[data-ha4]"));
+    const selected = [...container?.querySelectorAll?.("select") ?? []].find(select => !select.closest("[data-ha4]"));
     // The game regroups its sorted browse response by country before rendering.
     // Keep the original order, including server-only rankings and bookmark order.
     if (selected && browseOrder?.sort === selected.value && browseOrder.positions.size) {

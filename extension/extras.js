@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const { activeGroup, sumRates, isVariant, itemPriorities } = globalThis.hakoAfListRules;
+  const { activeGroup, sumRates, isFlag, itemPriorities } = globalThis.hakoAfListRules;
   const { readEffects } = globalThis.hakoAfEffects;
   const { getTarget, setTarget, normalizeTarget, DEFAULT_TARGET, MAX_TARGET, MAX_ESTIMATE_TARGET, text: formatMetric } = globalThis.hakoAf4000;
   const names = globalThis.hakoAfFeatureNames;
@@ -792,7 +792,7 @@
         const outcome = view.check(item);
         if (outcome.result === true) matches += item.amount;
         if (outcome.unknown) unknown += item.amount;
-        for (const [metric, value] of item.metrics) if (!isVariant(metric) || value.n === 1) counts.set(metric, (counts.get(metric) ?? 0) + item.amount);
+        for (const [metric, value] of item.metrics) if (!isFlag(metric) || value.n === 1) counts.set(metric, (counts.get(metric) ?? 0) + item.amount);
       }
       const condition = view.active && !view.error ? labelThreshold(state) : "";
       const unverified = unknown ? "（判定不可 " + numbers.format(unknown) + "個）" : "";
