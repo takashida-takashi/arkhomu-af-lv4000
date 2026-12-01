@@ -47,6 +47,12 @@
     .platforms article { padding: 1rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); }
     .platforms p { color: var(--muted); }
     .platforms ol { padding-left: 1.25rem; }
+    .download-consent { margin: 0 0 1rem; padding: 1rem; border: 1px solid #8e6eaa; border-radius: .65rem; background: var(--surface); }
+    .download-consent label { display: block; margin: 1rem 0 .4rem; font-weight: 700; }
+    .download-consent input { width: 100%; max-width: 22rem; padding: .65rem .75rem; border: 1px solid #8e6eaa; border-radius: .4rem; background: #14111d; color: #f4effa; font: inherit; font-size: 16px; }
+    .download-consent input:focus-visible { outline: 2px solid #9de4d8; outline-offset: 3px; }
+    .consent-note, #download-consent-status { color: var(--muted); font-size: .9rem; }
+    [data-download-links][hidden] { display: none; }
     footer { padding: 1.25rem 0 2.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
     @media (max-width: 46rem) { .platforms { grid-template-columns: 1fr; } }
   </style>
@@ -62,10 +68,21 @@
 
     <section aria-labelledby="install">
       <h2 id="install">ダウンロード・導入</h2>
+      <form id="download-consent" class="download-consent" aria-labelledby="download-consent-title">
+        <h3 id="download-consent-title">ダウンロード前にご確認ください</h3>
+        <div id="download-terms">
+          <p><strong>本拡張機能で追加・変更されるすべての機能について、本体（はこホム）の運営チームに対して要望を出さないことに同意した方のみ、ダウンロードできます。</strong></p>
+          <p class="consent-note">※運営チームに不要な負担をかけたくないという考えから記載しています。本拡張機能を引用・参照した要望は禁止します。本拡張機能は、表示・操作画面の改善など、本体側での対応を求めず個別に補える範囲を扱うものです。</p>
+        </div>
+        <label for="download-consent-input">同意文を確認し、「同意する」と入力してください</label>
+        <input id="download-consent-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="download-terms download-consent-status" aria-controls="download-pc download-android download-iphone" disabled>
+        <p id="download-consent-status" role="status">入力すると、PC・Android・iPhone向けのダウンロードリンクが表示されます。</p>
+        <noscript><p>ダウンロードリンクを表示するには、ブラウザーのJavaScriptを有効にしてください。</p></noscript>
+      </form>
       <div class="platforms">
         <article>
           <h3>PC（Chrome・Edge）</h3>
-          <div class="links"><a class="button primary" href="./arkhomu-af-lv4000-v3.3.21.zip" download>PC用ZIPをダウンロード</a></div>
+          <div id="download-pc" class="links" data-download-links hidden><a class="button primary" href="./arkhomu-af-lv4000-v3.3.21.zip" download>PC用ZIPをダウンロード</a></div>
           <ol>
             <li>ZIPを展開します。</li>
             <li>「拡張機能の管理」でデベロッパーモードを有効にし、「パッケージ化されていない拡張機能を読み込む」で展開したフォルダーを選びます。</li>
@@ -74,7 +91,7 @@
         </article>
         <article>
           <h3>Android（Firefox）</h3>
-          <div class="links"><a class="button primary" href="./arkhomu-af-lv4000.user.js">Tampermonkey用を開く</a></div>
+          <div id="download-android" class="links" data-download-links hidden><a class="button primary" href="./arkhomu-af-lv4000.user.js">Tampermonkey用を開く</a></div>
           <ol>
             <li>Firefoxに<a href="https://addons.mozilla.org/ja/firefox/addon/tampermonkey/">Tampermonkey</a>を追加します。</li>
             <li>上のリンクを開いてインストールします。確認画面が出ない場合は、Tampermonkeyの「ユーティリティ」から同じリンクのURLをインポートします。</li>
@@ -82,7 +99,7 @@
         </article>
         <article>
           <h3>iPhone・iPad（Safari）</h3>
-          <div class="links"><a class="button primary" href="./safari/arkhomu-af-lv4000.user.js">Userscripts用を開く</a></div>
+          <div id="download-iphone" class="links" data-download-links hidden><a class="button primary" href="./safari/arkhomu-af-lv4000.user.js">Userscripts用を開く</a></div>
           <ol>
             <li>無料の<a href="https://apps.apple.com/jp/app/userscripts/id1463298887">Userscripts</a>を入れ、Safariの機能拡張で有効にします。</li>
             <li>Safariで上のリンクを開き、ページメニューの「Userscripts」からインストールします。</li>
@@ -336,5 +353,28 @@
       <p><a href="https://github.com/takashida-takashi/arkhomu-af-lv4000">GitHubのリポジトリ</a></p>
     </footer>
   </main>
+  <script>
+    (() => {
+      const form = document.getElementById("download-consent");
+      const input = document.getElementById("download-consent-input");
+      const status = document.getElementById("download-consent-status");
+      const links = document.querySelectorAll("[data-download-links]");
+      let composing = false;
+      function update() {
+        const agreed = !composing && input.value.trim() === "同意する";
+        for (const group of links) group.hidden = !agreed;
+        status.textContent = agreed
+          ? "同意を確認しました。下の各端末向けリンクからダウンロードできます。"
+          : "入力すると、PC・Android・iPhone向けのダウンロードリンクが表示されます。";
+      }
+      input.value = "";
+      input.disabled = false;
+      input.addEventListener("input", update);
+      input.addEventListener("compositionstart", () => { composing = true;update(); });
+      input.addEventListener("compositionend", () => { composing = false;update(); });
+      form.addEventListener("submit", event => { event.preventDefault();update(); });
+      update();
+    })();
+  </script>
 </body>
 </html>
