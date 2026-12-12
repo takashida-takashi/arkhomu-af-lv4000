@@ -24,6 +24,9 @@ const data = { 'game-config': cfg, monsters: [{ id: 'test', rank: 7, base_hp: 90
 const member = { ...snapshot, rank: 7 }, generation = member.generation, af = 200;
 const levelled = scope.hakoAfTrainingModel.calculate({member:{...member,skillLevels:{'p.hp':10},skillDefinitions:{'p.hp':{effects:[{type:'param',effect:'add_param',target_stat:'hp',value:1}]}}}},data,NaN);
 const standard = scope.hakoAfTrainingModel.calculate({member},data,NaN);
+const updated=scope.hakoAfTrainingModel.calculate({member:{...member,generation:100000}},
+ {...data,'game-config':{...cfg,monster:{...cfg.monster,levelCapMax:4000}}},NaN);
+assert.equal(updated.member.level,4000,'New native maximum levels flow into the completed-state preview');
 assert.ok(levelled.stages[2].values.hp > standard.stages[2].values.hp,'Copied resolved skill Lv effects replace Lv1 without relying on local planner caches');
 for (const stat of ['hp', 'atk']) {
   member.bonus = { hp: 20000, atk: 20000 };

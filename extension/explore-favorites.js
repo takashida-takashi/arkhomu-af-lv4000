@@ -8,7 +8,7 @@
     function update(next) {
       if (!next?.enabled || !next.source || typeof next.source !== "object" || !next.owner || !next.valid() ||
           typeof next.store?.setArtifactFavoriteLocal !== "function") { stop();return; }
-      if (current && ["source", "plan", "revision", "owner", "store"].every(key => current[key] === next[key]) &&
+      if (current && ["source", "plan", "revision", "owner", "store", "excluded"].every(key => current[key] === next[key]) &&
           current.inputs.length === next.inputs.length && current.inputs.every((items, index) => items === next.inputs[index]) &&
           current.size === next.inputs.reduce((sum, items) => sum + items.length, 0)) return;
       stop();current = next;next.size = next.inputs.reduce((sum, items) => sum + items.length, 0);
@@ -28,7 +28,7 @@
           while (index < items.length && count++ < 20 && (count === 1 || performance.now() - started < 8)) {
             if (current !== next || !next.valid()) break;
             const item = items[index++];
-            if (next.store.isArtifactFavoriteUpdating?.(item.id)) continue;
+            if (next.excluded?.has(String(item.id)) || next.store.isArtifactFavoriteUpdating?.(item.id)) continue;
             if (next.matches(item) !== true) continue;
             seen.ids.add(item.id);
             if (next.store.getArtifactFavorite?.(item) ?? item._artifact.is_favorite) continue;

@@ -7,7 +7,8 @@ const app={config:{globalProperties:{$t:k=>({'HP_NAME':'体力強化','MONSTER_T
  ['skillLevelDisplay',levelStore],['userItems',{isArtifactsLoaded:true,allArtifacts:[{_artifact:{is_equipped:true,params:{hp:99999}}}]}],
  ['skillSettings',{disabledPassives:{foreign:['hp']}}]])}}},runWithContext:f=>f()};
 const scope={document:{addEventListener(){},getElementById:()=>({__vue_app__:app})},location:{pathname:'/profile'},tools:{learned:()=>learned,masters:()=>masters}};
-vm.createContext(scope);let source=fs.readFileSync(path.join(__dirname,'../extension/party-share-main.js'),'utf8');
+vm.createContext(scope);vm.runInContext(fs.readFileSync(path.join(__dirname,'../extension/feature-names.js'),'utf8'),scope);
+let source=fs.readFileSync(path.join(__dirname,'../extension/party-share-main.js'),'utf8');
 source=source.replace('return readers ??= loadReaders().catch(error => { readers = null; throw error; });','return Promise.resolve(tools);');
 source=source.replace('bindHall, getReaders,','bindHall, simulatorMembers, getReaders,');vm.runInContext(source,scope);
 const api=scope.hakoAfPartyShareMain,anchor={isConnected:true,parentElement:{textContent:'体力 1,234'}};

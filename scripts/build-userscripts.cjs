@@ -95,7 +95,7 @@ if (missing.length || extra.length) {
 }
 // Register the UI before the game bridge discards the module exports it uses. The first scan runs next frame.
 // These UI/data-reader modules do not inspect native function source like the other game bridges do.
-const compactModules = new Set(["training-sources-main.js", "planner-native-main.js", "mating-shortcut.js", "name-suggestions.js", "filter-popup.js", "stat-simulator-main.js", "stat-compensation.js", "op-insights-main.js", "market-watch.js", "guild-dungeon-filter.js", "training-planner.js", "training-routes.js", "guild-dungeon-hidden.js", "guild-dungeon-tags.js", "dungeon-rewards.js", "explore-favorites.js", "explore-analysis.js"]);
+const compactModules = new Set(["feature-names.js", "enhance-estimate.js", "training-sources-main.js", "planner-native-main.js", "mating-shortcut.js", "name-suggestions.js", "filter-popup.js", "stat-simulator-main.js", "stat-compensation.js", "op-insights-main.js", "market-watch.js", "guild-dungeon-filter.js", "training-planner.js", "training-routes.js", "guild-dungeon-hidden.js", "guild-dungeon-tags.js", "dungeon-rewards.js", "explore-favorites.js", "explore-analysis.js"]);
 const moduleSource = file => {
   const source = read(file).replaceAll("globalThis.hakoAf", "modules.hakoAf");
   return "// " + file + "\n" + (compactModules.has(file) ? minify_sync(source, {

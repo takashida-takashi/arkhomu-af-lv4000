@@ -6,5 +6,15 @@ const rules={successGain:[1,1],greatGain:[1,1],baseCap:1000,advancedCost:1,advan
  assert.equal(normal.expected,Math.round(100/.4125));assert.equal(potion.expected,Math.round(100/.61875));assert.equal(potion.potionsExpected,Math.ceil(100/.61875));assert.ok(potion.potionsP90>=potion.potionsExpected);assert.ok(potion.p90<normal.p90);assert.ok(potion.goldExpected<normal.goldExpected);
  const capped=await scope.calculate(1,{...rules,failRate:0,failMax:0,failReduction:0,advancedSuccess:1},0,()=>true,5,true);assert.equal(capped.expected,4);assert.equal(capped.potionsExpected,4);assert.equal(capped.potionsP90,4,'Success never exceeds 100%, and each attempt consumes one potion');
  assert.equal(await scope.calculate(4000,rules,0,()=>false,4500,true),undefined);
+ const second = { ...rules, successGain:[4,4], greatGain:[4,4], potion2:{success_multiplier:1.5,success_per_extra_set:.25,gain_per_extra_set:.25,max_extra_sets:2} };
+ const potion2 = await scope.calculate(4000,second,0,()=>true,4100,{type:2,extraSets:0});
+ assert.equal(potion2.expected,Math.round(25/.61875));
+ const doubled = await scope.calculate(4000,second,0,()=>true,4100,{type:2,extraSets:1});
+ assert.equal(doubled.expected,Math.round(20*2/.721875));assert.equal(doubled.potionsExpected,Math.ceil(20/.721875));
+ const tripled = await scope.calculate(4000,second,0,()=>true,4096,{type:2,extraSets:2});
+ assert.equal(tripled.expected,Math.round(16*3/.825));assert.equal(tripled.potionsExpected,Math.ceil(16/.825));
+ const limited = await scope.calculate(4000,{...second,potion2:{...second.potion2,max_extra_sets:0}},0,()=>true,4100,{type:2,extraSets:2});
+ assert.equal(limited.expected,potion2.expected,'Native maximum extra material sets constrain the estimate');
+ assert.equal(await scope.calculate(4000,second,0,()=>false,4500,{type:2,extraSets:2}),undefined);
  console.log('Enhancement potion: post-research/advanced success x1.5, 100% cap, exact expected items/attempts, separate p90 budgets, fees and cancellation passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});

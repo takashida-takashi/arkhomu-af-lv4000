@@ -279,15 +279,11 @@
     return Object.fromEntries(Object.entries(bonus).map(([key, value]) => [key, Math.floor(value)]).filter(([, value]) => value !== 0));
   }
 
-  function monsterSnapshot(monster, skills, masters, settings, translate, displayName) {
+  function monsterSnapshot(monster, skills, masters, settings, translate, displayName, mode = "pve") {
     const native = monster.t_user_monsters ?? monster;
     const master = native.m_monsters ?? monster.m_monsters ?? native.official_master ?? monster.official_master ?? native.master ?? monster.master;
-    const id = native.user_monster_id ?? monster.user_monster_id;
-    const overrides = {};
-    if (id && Object.hasOwn(settings?.reservedSkills ?? {}, id)) overrides.reserved_skills = [...settings.getReservedSkills(id)];
-    if (id && Object.hasOwn(settings?.disabledPassives ?? {}, id)) overrides.disabled_passives = [...settings.getDisabledPassives(id)];
-    if (id && Object.hasOwn(settings?.skillOrders ?? {}, id)) overrides.skill_order = settings.getSkillOrder(id);
-    const member = { ...monster, ...overrides, ...(monster.t_user_monsters ? { t_user_monsters: { ...native, ...overrides } } : {}) };
+    const context = globalThis.hakoAfSkillIdentity.settingsContext(monster, settings, mode);
+    const id = context.key, member = context.monster, effective = member.t_user_monsters ?? member;
     const reserved = skills.getSkillReserveState?.(member)?.reservedKeys ??
       new Set(member.t_user_monsters?.reserved_skills ?? member.reserved_skills ?? []);
     const savedPermanent = native.permanent_skills ?? monster.permanent_skills;
@@ -304,9 +300,9 @@
     const rawGeneration = native.generation_value ?? monster.generation_value;
     const generation = rawGeneration == null ? undefined : Number(rawGeneration);
     const disabled = new Set(id && Object.hasOwn(settings?.disabledSkills ?? {}, id)
-      ? settings.getDisabledSkills(id) : native.disabled_skills ?? []);
+      ? settings.getDisabledSkills(id) : effective.disabled_skills ?? []);
     const active = skills.getActiveSkills(member, { includeReserved: true }).filter(entry => {
-      const stored = native.skill_priorities?.[entry.id] ?? 1;
+      const stored = effective.skill_priorities?.[entry.id] ?? 1;
       const priority = id ? settings?.getPriority?.(id, entry.id, stored) ?? stored : stored;
       return reserved.has("s:" + entry.id) || !disabled.has(entry.id) && priority !== 0;
     });
@@ -377,9 +373,13 @@
         const settings = panel?.hall || individual?.publicTraining ? null : properties.$pinia?._s?.get("skillSettings");
         const visibleSlots = panel?.hall ? panel.showcase.querySelectorAll(panel.showcase.matches(".fx-ppd")
           ? ".fx-ppd__slots > li" : ":scope > div") : [];
+        const selectedParty = panel?.props?.currentPartyIndex ?? anchor.closest?.(".fx-party")
+          ?.querySelector('.fx-party__tabs [aria-pressed="true"]')?.textContent ?? "";
+        const partyMode = /pvp-official|公式|official/i.test(selectedParty) ? "official" : /pvp-rating|魔王|rating/i.test(selectedParty) ? "pvp" : "pve";
         const slots = Array.from({ length: 6 }, (_, index) => party[index]
           ? monsterSnapshot(party[index], skills, masters, settings, properties.$t ?? (key => key),
-            visibleSlots[index]?.querySelector(".fx-ppd__member-name,.font-bold.truncate")?.textContent.trim()) : null);
+            visibleSlots[index]?.querySelector(".fx-ppd__member-name,.font-bold.truncate")?.textContent.trim(),
+            individual ? globalThis.hakoAfSkillIdentity.modeOf(anchor, individual.props.skillSetMode) : partyMode) : null);
         if (individual) return { version: 1, individual: true, name: slots[0].name.slice(0, 100), slots };
         if (panel.hall) {
           const source = post?.guild ? "殿堂・ギルド" : "殿堂";
@@ -413,12 +413,14 @@
       const learned = tools.learned(), masters = tools.masters();
       const settings = selected.publicTraining ? null : properties.$pinia?._s?.get("skillSettings");
       const skillsVisible = !selected.publicTraining || showsPublicSkills(selected.props);
-      const snapshot = skillsVisible ? monsterSnapshot(monster, learned, masters, settings, properties.$t ?? (key => key)) : {
+      const mode = globalThis.hakoAfSkillIdentity.modeOf(anchor, selected.props.skillSetMode);
+      const context = globalThis.hakoAfSkillIdentity.settingsContext(monster, settings, mode);
+      const snapshot = skillsVisible ? monsterSnapshot(monster, learned, masters, settings, properties.$t ?? (key => key), undefined, mode) : {
         name: properties.$t?.(master?.name_key) ?? master?.name ?? native.monster_id,
         generation: Number(native.generation_value ?? monster.generation_value) || 0,
         level: Number(native.level ?? monster.level) || 1, bonus: bonusParameters(monster, native), active: [], passive: [] };
-      const active = skillsVisible ? learned.getActiveSkills(monster, { includeReserved: false }) : [];
-      const passive = skillsVisible ? learned.getPassiveSkills(monster, { includeReserved: false, includeDisabled: false }) : [];
+      const active = skillsVisible ? learned.getActiveSkills(context.monster, { includeReserved: false }) : [];
+      const passive = skillsVisible ? learned.getPassiveSkills(context.monster, { includeReserved: false, includeDisabled: false }) : [];
       const allowed = (entry, kind) => snapshot[kind].some(item => !item.reserved && item.name ===
         (properties.$t?.(entry.name_key ?? (kind === "active" ? masters.getActiveSkill(entry.id) : masters.getPassiveSkill(entry.id))?.name_key) ?? entry.id));
       const usedActive = active.filter(entry => allowed(entry, "active")), usedPassive = passive.filter(entry => allowed(entry, "passive"));

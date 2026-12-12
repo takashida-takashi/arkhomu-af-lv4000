@@ -26,9 +26,20 @@
     const suffix = new Float64Array(target + 1);
     const potionSuffix = usePotion ? new Float64Array(target + 1) : null;
     const potionSamples = usePotion ? new Float64Array(trials) : null;
-    const potionMultiplier = Number(rules.potionSuccessMultiplier) >= 1 && Number(rules.potionSuccessMultiplier) <= 3 ? Number(rules.potionSuccessMultiplier) : 1.5;
-    const nextAverage = (level, [min, max]) =>
-      (suffix[Math.min(target, level + min)] - suffix[Math.min(target, level + max + 1)]) / (max - min + 1);
+    const bounded = (value, low, high, fallback) => Number.isFinite(Number(value)) && Number(value) >= low && Number(value) <= high ? Number(value) : fallback;
+    const potion2 = usePotion?.type === 2, options = rules.potion2;
+    const extra = potion2 ? Math.max(0, Math.min(Math.floor(bounded(options?.max_extra_sets, 0, 2, 2)), Math.floor(Number(usePotion.extraSets) || 0))) : 0;
+    const potionMultiplier = potion2 ? bounded(options?.success_multiplier, 1, 3, 1.5) + extra * bounded(options?.success_per_extra_set, 0, 1, .25) : bounded(rules.potionSuccessMultiplier, 1, 3, 1.5);
+    const gainMultiplier = potion2 ? 1 + extra * bounded(options?.gain_per_extra_set, 0, 1, .25) : 1;
+    const nextAverage = (level, [min, max], values = suffix) => {
+      if (gainMultiplier === 1) return (values[Math.min(target, level + min)] - values[Math.min(target, level + max + 1)]) / (max - min + 1);
+      let sum = 0;
+      for (let gain = min; gain <= max; gain++) {
+        const at = Math.min(target, level + Math.max(1, Math.floor(gain * gainMultiplier)));
+        sum += values[at] - (values[at + 1] ?? 0);
+      }
+      return sum / (max - min + 1);
+    };
     for (let level = target - 1; level >= start; level--) {
       if ((target - 1 - level) % 8192 === 0) {
         await yieldToBrowser();
@@ -37,7 +48,7 @@
       const step = Math.ceil(level / 100);
       const advanced = level >= rules.baseCap;
       const multiplier = advanced ? rules.advancedCost : 1;
-      items[level] = Math.ceil(Math.max(1, Math.ceil(step ** rules.gamma * rules.itemsPerStep)) * multiplier);
+      items[level] = Math.ceil(Math.max(1, Math.ceil(step ** rules.gamma * rules.itemsPerStep)) * multiplier) * (1 + extra);
       const baseFee = Math.floor(rules.goldMultiplier * level * rules.basePrice * (1 + stars * rules.starCoefficient));
       fees[level] = Math.floor(baseFee * multiplier * Math.max(0, 1 - rules.discount));
       const failure = Math.min(rules.failMax, rules.failRate + (step - 1) * rules.failStep);
@@ -47,7 +58,7 @@
       const expected = items[level] / success + (1 - greatShare) * nextAverage(level, regular) + greatShare * nextAverage(level, great);
       suffix[level] = suffix[level + 1] + expected;
       if (potionSuffix) {
-        const after = ([min, max]) => (potionSuffix[Math.min(target, level + min)] - potionSuffix[Math.min(target, level + max + 1)]) / (max - min + 1);
+        const after = range => nextAverage(level, range, potionSuffix);
         potionSuffix[level] = potionSuffix[level + 1] + 1 / success + (1 - greatShare) * after(regular) + greatShare * after(great);
       }
     }
@@ -82,7 +93,7 @@
           spent += count * attempts;
           if (usePotion) potionCount += attempts;
           const [low, high] = random() < greatShare ? great : regular;
-          level += low + Math.floor(random() * (high - low + 1));
+          level += Math.max(1, Math.floor((low + Math.floor(random() * (high - low + 1))) * gainMultiplier));
         }
         if (!measureGold) { samples[trial] = spent;if (potionSamples) potionSamples[trial] = potionCount; }
       }
@@ -100,6 +111,8 @@
     let expanded = false;
     let usePotion = false;
     try { usePotion = localStorage.getItem("hakoAf4000:enhance-use-potion") === "true"; } catch { /* Default off. */ }
+    let potionChoice = "1";
+    try { const saved = localStorage.getItem("hakoAf4000:enhance-potion-choice");if (/^(?:1|2:[0-2])$/.test(saved)) potionChoice = saved; } catch { /* Default to the original potion. */ }
 
     function updatePriceInput(panel) {
       const value = manual.get(panel.data.source) ?? panel.data.market?.price;
@@ -180,6 +193,10 @@
       const potionLabel = document.createElement("label"), potion = document.createElement("input");
       potion.type = "checkbox";potion.checked = usePotion;
       potionLabel.append(potion, "強化補助薬を使用して見積もる");
+      const potionKind = document.createElement("select");
+      potionKind.setAttribute("aria-label", "強化補助薬の種類・素材量");
+      for (const [value, text] of [["1", "強化補助薬"], ["2:0", "強化補助薬2・素材×1"], ["2:1", "強化補助薬2・素材×2"], ["2:2", "強化補助薬2・素材×3"]]) potionKind.add(new Option(text, value));
+      potionKind.value = potionChoice;potionKind.hidden = !usePotion;
       const status = node("p", "estimate-status");
       status.setAttribute("role", "status");
       const table = node("table", "estimate-table");
@@ -202,11 +219,16 @@
       const potionRow = tbody.insertRow(1), potionHeader = document.createElement("th");
       potionHeader.scope = "row";potionHeader.textContent = "強化補助薬";potionRow.append(potionHeader);
       const potionCells = [potionRow.insertCell(), potionRow.insertCell()];potionRow.hidden = !usePotion;
-      body.append(label, market, marketStatus, source, potionLabel, status, table);
+      body.append(label, market, marketStatus, source, potionLabel, potionKind, status, table);
       root.append(node("summary", "estimate-heading", `${names.enhanceEstimate}（Lv${getTarget()}）`), body);
       root.open = expanded;
       anchor.after(root);
-      const panel = { root, price, market, marketStatus, source, status, table, rows, potion, potionRow, potionCells, ticket: 0 };
+      const panel = { root, price, market, marketStatus, source, status, table, rows, potion, potionKind, potionHeader, potionRow, potionCells, ticket: 0 };
+      potionKind.addEventListener("change", () => {
+        potionChoice = potionKind.value;
+        try { localStorage.setItem("hakoAf4000:enhance-potion-choice", potionChoice); } catch { /* Keep the in-tab selection. */ }
+        for (const entry of panels.values()) { entry.potionKind.value = potionChoice;refresh(entry); }
+      });
       potion.addEventListener("change", () => {
         usePotion = potion.checked;
         try { localStorage.setItem("hakoAf4000:enhance-use-potion", String(usePotion)); } catch { /* Keep the in-tab selection. */ }
@@ -244,12 +266,16 @@
         : "最近の売上平均なし";
       source.textContent = `${data.name} · ${invalidPrice ? "単価は0以上の整数で入力" : entered != null ? "手入力の単価を使用" : observed}`;
       table.hidden = !result;
+      panel.potionKind.hidden = !usePotion;
+      const second = potionChoice.startsWith("2:");
+      panel.potionHeader.textContent = second ? "強化補助薬2" : "強化補助薬";
       panel.potionRow.hidden = !usePotion;
       if (!result) return;
       const { expected, p90, goldExpected, goldP90 } = result;
       if (usePotion) {
         for (const [index, count] of [result.potionsExpected, result.potionsP90].entries()) {
-          const shortage = Number.isFinite(data.potionOwned) ? Math.max(0, count - data.potionOwned) : 0;
+          const owned = second ? data.potion2Owned : data.potionOwned;
+          const shortage = Number.isFinite(owned) ? Math.max(0, count - owned) : 0;
           panel.potionCells[index].textContent = `${format.format(count)} 個${shortage ? "（不足 " + format.format(shortage) + "）" : ""}`;
         }
       }
@@ -276,7 +302,7 @@
         render(panel);
         return;
       }
-      const key = JSON.stringify([target, data.level, data.stars, data.rules, usePotion]);
+      const key = JSON.stringify([target, data.level, data.stars, data.rules, usePotion, potionChoice]);
       const entry = results.get(key);
       if (panel.key !== key) {
         panel.key = key;
@@ -297,7 +323,8 @@
       panel.status.textContent = "計算中…";
       const ticket = ++panel.ticket;
       const valid = () => ticket === panel.ticket && panel.root.isConnected && panel.root.open;
-      const result = await calculate(data.level, data.rules, data.stars, valid, target, usePotion);
+      const result = await calculate(data.level, data.rules, data.stars, valid, target,
+        usePotion && potionChoice.startsWith("2:") ? { type: 2, extraSets: Number(potionChoice.slice(2)) } : usePotion);
       if (!valid()) return;
       panel.calculating = false;
       panel.result = result;

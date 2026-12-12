@@ -589,6 +589,7 @@
     let foundAnalysis = false;
     let exploreGrid;
     let favoriteResult;
+    let disposedIds;
     const presets = stores?.get("artifactPresets");
     const decomposeState = {
       ready: presets?.isReady === true && Array.isArray(presets.presets),
@@ -625,6 +626,7 @@
       const instance = vnode.component;
       const props = instance?.props ?? vnode.props;
       const name = instance?.type?.__name ?? vnode.type?.__name;
+      if (name === "ExploreResultLootDisposeDialog" && typeof props?.disposedIds?.has === "function") disposedIds = props.disposedIds;
       // The classic mating page labels exactly its two selected parents as unavailable (already set).
       if (matingPage && name === "MonsterList" && instance?.parent?.type?.__name === "mating" &&
           props?.unavailableText === "セット済" && Array.isArray(props.unavailableIds)) {
@@ -891,11 +893,11 @@
         favoriteSource.summary?.clearItems] : [])
     ].filter(Array.isArray);
     exploreFavorites?.update(favoriteView && favoriteInputs && {
-      source: favoriteSource, inputs: favoriteInputs, plan: favoritePlan, revision: planRevision, owner: favoriteOwner, store: stores?.get("userItems"),
+      source: favoriteSource, inputs: favoriteInputs, excluded: disposedIds, plan: favoritePlan, revision: planRevision, owner: favoriteOwner, store: stores?.get("userItems"),
       enabled: favoritePlan?.enabled === true && favoritePlan.autoFavorite !== false && favoriteRule?.active && !favoriteRule.error,
       matches: item => favoriteRule.check(dropMetrics(snapshot(item._artifact), cachedPower(item._artifact))).result,
       valid: () => /^\/(?:f\/)?explore-result\/?$/.test(location.pathname) && currentExplore === favoriteView &&
-        !document.querySelector('dialog[data-ha4-explore-filter][open]') &&
+        !document.querySelector('dialog[data-ha4-explore-filter][open],[data-testid="loot-dispose-dialog"]') &&
         explorePlan === favoritePlan && favoriteView.toolbar.isConnected &&
         (favoriteView.instance.props?.result ?? stores?.get("exploreResult")?.current?.result) === favoriteSource &&
         stores?.get("userProfile")?.profile?.id === favoriteOwner

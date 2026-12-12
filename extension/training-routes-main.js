@@ -27,6 +27,7 @@
   const progressBindings = new WeakMap();
   const orderDrafts = new WeakMap();
   const skillStateAttempts = new WeakMap();
+  const applicationModes = new Map();
   let skillStateControls = [];
   let routes = new Map();
   let targets = new Map();
@@ -98,11 +99,12 @@
     const binding = targets.get(id);
     const route = binding && routes.get(binding.routeId);
     if (!route?.reserved || !Array.isArray(binding.pendingSkillStates) || !binding.pendingSkillStates.length) return;
-    const pending = new Set(binding.pendingSkillStates.map(nameKey));
+    if (!acceptSkillMode(id, binding, root)) return;
+    const pending = new Set(binding.pendingSkillStates.map(nameKey)), mode = identity.modeOf(root);
     const add = (control, label, reserved, kind) => {
       const key = binding.pendingSkillStates.find(name => identity.matches(new Set([routeKey(name, route)]), label, kind));
       if (!control || control.disabled || !control.getClientRects().length || !key || !pending.has(nameKey(key))) return;
-      skillStateControls.push({ control, key, reserved, desired: identity.matches(route.reserved, label, kind), id, routeId: binding.routeId });
+      skillStateControls.push({ control, key, reserved, desired: identity.matches(route.reserved, label, kind), id, routeId: binding.routeId, mode });
     };
     if (name === "SkillReserveToggle" && !root.closest(".fx-skedit")) {
       add(root, props.name, props.reserved === true, identity.elementKind(root));
@@ -116,6 +118,15 @@
         }
       }
     }
+  }
+
+  function acceptSkillMode(id, binding, root, fallback) {
+    const key = JSON.stringify([id, binding.routeId, binding.skillStateRevision, binding.skillOrderRevision]);
+    const mode = identity.modeOf(root, fallback);
+    if (applicationModes.has(key)) return applicationModes.get(key) === mode;
+    if (applicationModes.size >= 256) applicationModes.delete(applicationModes.keys().next().value);
+    applicationModes.set(key, mode);
+    return true;
   }
 
   function applySkillStates() {
@@ -137,18 +148,18 @@
     }));
     // Move skills to reserve first so the game's normal slot validation can accept the skills in use.
     changes.sort((a, b) => Number(b.desired) - Number(a.desired));
-    const signatureOf = ({ id, routeId, desired }) => JSON.stringify([
-      id, routeId, desired, targets.get(id)?.pendingSkillStates, targets.get(id)?.skillStateRevision
+    const signatureOf = ({ id, routeId, desired, control }) => JSON.stringify([
+      id, routeId, desired, targets.get(id)?.pendingSkillStates, targets.get(id)?.skillStateRevision, identity.modeOf(control)
     ]);
     const next = changes.find(({ control, desired, id, routeId }) =>
-      skillStateAttempts.get(control) !== signatureOf({ id, routeId, desired }));
+      skillStateAttempts.get(control) !== signatureOf({ id, routeId, desired, control }));
     if (!next) return;
     const { control, desired, id, routeId } = next;
     const signature = signatureOf(next);
     skillStateAttempts.set(control, signature);
     queueMicrotask(() => {
       if (!enabled || !control.isConnected || control.disabled || !control.getClientRects().length ||
-          signatureOf(next) !== signature || routes.get(routeId)?.reserved?.has(routeKey(next.key, routes.get(routeId))) !== desired) return;
+          identity.modeOf(control) !== next.mode || signatureOf(next) !== signature || routes.get(routeId)?.reserved?.has(routeKey(next.key, routes.get(routeId))) !== desired) return;
       control.click();
       document.dispatchEvent(new Event("hako-af:grid-rendered"));
     });
@@ -177,7 +188,7 @@
     const pending = instance && orderDrafts.get(instance);
     if (!pending || pending.id !== id) return;
     const binding = targets.get(id);
-    if (!enabled || binding?.routeId !== pending.routeId || binding.skillStateRevision !== pending.revision ||
+    if (!enabled || pending.mode && identity.modeOf(pending.anchor ?? instance.subTree?.el, instance.props?.skillSetMode) !== pending.mode || binding?.routeId !== pending.routeId || binding.skillStateRevision !== pending.revision ||
         binding.skillOrderRevision !== pending.orderRevision) { orderDrafts.delete(instance);return; }
     const buttons = { active: new Map(), passive: new Map() };
     for (const row of walk(instance.subTree, true)) {
@@ -196,7 +207,7 @@
       buttons[kind].get(skillId)?.(new MouseEvent("click", { cancelable: true }));
     }
     // Reserved or hidden rows may have no move controls. Preserve their complete saved order.
-    pending.settings.replaceSkillOrder(id, pending.desired);
+    pending.settings.replaceSkillOrder(pending.key ?? id, pending.desired);
     document.dispatchEvent(new Event("hako-af:grid-rendered"));
   }
 
@@ -204,17 +215,22 @@
     const order = identity.routeOrder(route), binding = targets.get(id), current = binding && routes.get(binding.routeId);
     if (!enabled || !anchor.isConnected || !anchor.getClientRects().length || binding?.routeId !== assigned.routeId ||
         binding.skillStateRevision !== assigned.skillStateRevision || binding.skillOrderRevision !== assigned.skillOrderRevision || JSON.stringify(current && identity.routeOrder(current)) !== JSON.stringify(order)) return;
-    const signature = JSON.stringify([order, assigned.skillStateRevision, assigned.skillOrderRevision, lists.active.map(entry => entry.id).sort(), lists.passive.map(entry => entry.id).sort()]);
+    const mode = identity.modeOf(anchor, instance?.props?.skillSetMode);
+    if (!acceptSkillMode(id, assigned, anchor, mode)) return;
+    const signature = JSON.stringify([mode, order, assigned.skillStateRevision, assigned.skillOrderRevision, lists.active.map(entry => entry.id).sort(), lists.passive.map(entry => entry.id).sort()]);
     if (binding.skillOrderApplied === signature) return;
     const stores = properties.$pinia?._s, settings = stores?.get("skillSettings");
     if (!stores?.get("userMonsters")?.monsters?.some(member => String(monsterId(member)) === id) ||
         typeof settings?.getSkillOrder !== "function" || typeof settings?.replaceSkillOrder !== "function") return;
-    const saved = settings.getSkillOrder(id), desired = orderedSkillIds(route, lists, title, saved);
+    const record = stores.get("userMonsters").monsters.find(member => String(monsterId(member)) === id);
+    const context = identity.settingsContext(record, settings, mode, true);
+    if (!context) return;
+    const saved = settings.getSkillOrder(context.key), desired = orderedSkillIds(route, lists, title, saved);
     const differs = ["active", "passive"].some(kind => JSON.stringify(saved?.[kind] ?? []) !== JSON.stringify(desired[kind]));
-    if (differs) settings.replaceSkillOrder(id, desired);
+    if (differs) settings.replaceSkillOrder(context.key, desired);
     if (instance) {
       orderDrafts.set(instance, { id, routeId: assigned.routeId, revision: assigned.skillStateRevision,
-        orderRevision: assigned.skillOrderRevision, desired, settings });
+        orderRevision: assigned.skillOrderRevision, desired, settings, mode, key: context.key, anchor });
       syncSkillOrderDraft(instance, id);
     }
     document.dispatchEvent(new CustomEvent("hako-af:training-skill-order-applied", {
@@ -653,7 +669,7 @@
     const native = monster.t_user_monsters ?? monster;
     const storedPermanent = record.permanent_skills ?? native.permanent_skills;
     const permanent = Array.isArray(storedPermanent) ? storedPermanent : [];
-    const signature = JSON.stringify([id, assigned.routeId, assigned.skillStateRevision, assigned.skillOrderRevision, route.ordinaryNames, route.permanentNames, route.skillOrder, route.orderUnique, route.previewSkillIds, route.rank6Passive, record.level ?? native.level,
+    const signature = JSON.stringify([id, identity.modeOf(anchor, instance?.props?.skillSetMode), assigned.routeId, assigned.skillStateRevision, assigned.skillOrderRevision, route.ordinaryNames, route.permanentNames, route.skillOrder, route.orderUnique, route.previewSkillIds, route.rank6Passive, record.level ?? native.level,
       record.monster_id ?? native.monster_id, record.rank_up ?? native.rank_up, permanent,
       record.disabled_passives ?? native.disabled_passives, record.meta?.rank6_unique_skill ?? native.meta?.rank6_unique_skill,
       record.rank6_unique_skill_granted ?? native.rank6_unique_skill_granted,

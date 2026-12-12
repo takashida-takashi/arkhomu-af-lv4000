@@ -49,7 +49,49 @@
     // The imported processing order is independent of ordinary/permanent allocation.
     return ordered.map(item => item.name);
   };
-  globalThis.hakoAfSkillIdentity = Object.freeze({ parse, typed, routeOrder,
+  const modeOf = (root, fallback = "pve") => {
+    let detail = root?.closest?.(".detail-pc-fonts,.fx-mdetail") ?? root;
+    for (let depth = 0; detail && depth < 8; depth++) {
+      const mode = detail.querySelector?.('[data-skill-set-mode][aria-pressed="true"]')?.getAttribute("data-skill-set-mode");
+      if (mode) return mode === "pvp" || mode === "official" ? mode : "pve";
+      detail = detail.parentElement?.closest?.(".detail-pc-fonts,.fx-mdetail");
+    }
+    return fallback === "pvp" || fallback === "official" ? fallback : "pve";
+  };
+  const settingsContext = (monster, settings, mode = "pve", write = false) => {
+    const native = monster.t_user_monsters ?? monster, id = String(native.user_monster_id ?? monster.user_monster_id ?? native.id ?? "");
+    const own = kind => !!native[kind + "_skill_set"] || settings?.hasDirtySettings?.(id + "::" + kind) === true;
+    const pvp = () => own("pvp") ? id + "::pvp" : id;
+    let key = mode === "official" && own("official") ? id + "::official" : mode === "pve" ? id : pvp();
+    if (write && mode !== "pve") {
+      if (!own(mode)) {
+        if (mode === "official") {
+          if (typeof settings?.seedOfficialSkillSet !== "function") return null;
+          settings.seedOfficialSkillSet(id, pvp());
+        } else {
+          if (typeof settings?.seedPvpSkillSetFromPve !== "function") return null;
+          settings.seedPvpSkillSetFromPve(id);
+        }
+      }
+      key = id + "::" + mode;
+    }
+    const saved = key.endsWith("::official") ? native.official_skill_set : key.endsWith("::pvp") ? native.pvp_skill_set : null;
+    const overrides = {};
+    for (const field of ["reserved_skills", "disabled_skills", "disabled_passives", "skill_priorities", "skill_order"]) {
+      if (saved?.[field] != null) overrides[field] = saved[field];
+    }
+    for (const [field, collection, getter] of [["reserved_skills", "reservedSkills", "getReservedSkills"],
+      ["disabled_skills", "disabledSkills", "getDisabledSkills"], ["disabled_passives", "disabledPassives", "getDisabledPassives"],
+      ["skill_order", "skillOrders", "getSkillOrder"]]) {
+      if (Object.hasOwn(settings?.[collection] ?? {}, key)) {
+        const value = settings[getter](key);
+        overrides[field] = field === "skill_order" ? value : [...value];
+      }
+    }
+    return { key, mode, monster: { ...monster, ...overrides,
+      ...(monster.t_user_monsters ? { t_user_monsters: { ...native, ...overrides } } : {}) } };
+  };
+  globalThis.hakoAfSkillIdentity = Object.freeze({ parse, typed, routeOrder, modeOf, settingsContext,
     elementKind: root => {
       const header = root?.closest(".skill-header") ?? root?.parentElement?.closest(".w-full")?.querySelector(".skill-header") ?? root;
       const badge = [...(header?.querySelectorAll("span") ?? [])].map(el => el.textContent.trim())

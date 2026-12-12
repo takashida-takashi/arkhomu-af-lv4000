@@ -41,6 +41,7 @@ jobs:
           node tests/op-insights.cjs
           node tests/stat-compensation.cjs
           node tests/enhance-potion.cjs
+          node tests/enhance-inventory.cjs
           node tests/popup-dismiss.cjs
           node tests/public-stat-copy.cjs
           node tests/native-reader-binding.cjs
@@ -53,6 +54,7 @@ jobs:
           node tests/training-sources.cjs
           node tests/training-share.cjs
           node tests/training-order.cjs
+          node tests/native-skill-sets.cjs
           node tests/planner-limits.cjs
           node tests/guild-filter-state.cjs
           node tests/guild-tags.cjs

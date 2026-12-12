@@ -1536,6 +1536,7 @@ html[data-ha4-slot-home-active] #__nuxt { visibility: hidden; }
   color: inherit;
 }
 [data-ha4="estimate-body"] input[type="checkbox"] { width: auto; padding: 0; appearance: auto; accent-color: #ae78dc; }
+[data-ha4="estimate-body"] select { box-sizing: border-box; max-width: 100%; padding: 4px 6px; border: 1px solid #76558f; border-radius: 4px; color: #e8ddf3; background: #1c1528; font: inherit; }
 [data-ha4="estimate-market"] {
   padding: 2px 4px;
   border: 0;
@@ -1559,7 +1560,7 @@ html[data-ha4-slot-home-active] #__nuxt { visibility: hidden; }
 [data-ha4="estimate-table"] :is(th, td) { padding: 4px 3px; border-bottom: 1px solid #493b5c; overflow-wrap: anywhere; }
 [data-ha4="estimate-table"] tbody tr:last-child { color: #e4c7ff; font-weight: 700; }
 @media (hover: none) and (pointer: coarse) {
-  [data-ha4="estimate-body"] input { font-size: 16px; max-width: 100%; }
+  [data-ha4="estimate-body"] :is(input,select) { font-size: 16px; max-width: 100%; }
 }
 [data-ha4="explore-analysis"] {
   box-sizing: border-box;

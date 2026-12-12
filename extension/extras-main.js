@@ -247,15 +247,19 @@
     const stars = Object.entries(item._artifact.rarities ?? {}).reduce((sum, [key, value]) =>
       key === "__artifact_rank" || key === "__back_dungeon" ? sum : sum + Math.max(0, Math.floor(Number(value) || 0)), 0);
     const price = readMarketPrices().get(source);
+    const inventory = appProperties()?.$pinia?._s?.get("userItems");
+    const itemCount = id => Math.max(0, Number(inventory?.getOwnedItemCount?.(id)) || 0);
     publish(anchor, "hako-af:enhance-estimate", {
       level: Number(item._artifact.level), source, name: translate(item.m_items?.name_key || source), stars,
-      potionOwned: Number.isFinite(Number(profile?.getResource?.("enhance_preserve_potion"))) ? Math.max(0, Number(profile.getResource("enhance_preserve_potion"))) : null,
+      potionOwned: Math.max(0, Number(profile?.getResource?.("enhance_preserve_potion")) || 0) + itemCount("enhance_preserve_potion"),
+      potion2Owned: itemCount("enhance_preserve_potion2"),
       market: price && Date.now() - price.at < marketPriceLifetime ? price : null,
       rules: settings && Number.isFinite(basePrice) ? {
         basePrice, baseCap: Number(config.artifact.param?.max_level) || 1000,
         itemsPerStep: Number(settings.items_per_100level) || 1, gamma: Number(settings.items_curve_gamma) || 1,
         advancedCost: settings.advanced_cost_multiplier ?? 1.5, advancedSuccess: settings.advanced_success_rate_multiplier ?? .75,
         potionSuccessMultiplier: settings.potion_success_multiplier ?? 1.5,
+        potion2: settings.potion2 ?? {},
         successGain: settings.success_gain ?? [1, 50], greatGain: settings.great_gain ?? [50, 100],
         failRate: settings.fail_rate ?? .3, failStep: settings.fail_rate_per_step ?? 0, failMax: settings.fail_rate_max ?? .75,
         failReduction: (settings.fail_reduction_per_level ?? .05) * countUpgrades("artifact_enhance_rate_lv", 6),
@@ -469,16 +473,17 @@
     }
   }
 
-  function skillIdentity(monster, layout) {
+  function skillIdentity(monster, layout, root) {
     const profile = appProperties()?.$pinia?._s?.get("userProfile");
     const owner = profile?.isLoaded ? profile.profile?.id : null;
     const id = monster.user_monster_id ?? monster.t_user_monsters?.user_monster_id ?? monster.t_user_monsters?.id;
-    if (owner && id) return [String(owner), String(id), layout];
+    const mode = globalThis.hakoAfSkillIdentity.modeOf(root);
+    if (owner && id) return [String(owner), String(id), mode === "pve" ? layout : layout + ":" + mode];
   }
 
   function readSkillEditor(monster, props, el) {
     if (!options.skillPresets || !props?.reserveEnabled || props.pending || !Array.isArray(props.groups)) return;
-    const identity = skillIdentity(monster, "editor");
+    const identity = skillIdentity(monster, "editor", el);
     if (!identity) return;
     publish(el, "hako-af:skill-preset-editor", identity);
     for (const group of props.groups) {
@@ -496,7 +501,7 @@
 
   function readSkillToggle(monster, props, el) {
     if (!options.skillPresets || props?.disabled || !props?.name) return;
-    const identity = skillIdentity(monster, "classic");
+    const identity = skillIdentity(monster, "classic", el);
     if (!identity) return;
     const root = el.closest(".detail-pc-fonts, .fx-mdetail") ?? el.closest("[data-base-modal-root], [role='dialog']");
     if (!root) return;
@@ -516,7 +521,7 @@
     return dropGroup(item, item.m_items, groups, priorities, exploreItemName(item));
   }
 
-  const priorityKinds = [["enhance_preserve_potion", "強化補助薬"], ["fate_change_liquid", "運命変更液"]];
+  const priorityKinds = [["enhance_preserve_potion", "強化補助薬"], ["enhance_preserve_potion2", "強化補助薬2", "/images/items/enhance_preserve_potion2.png"], ["fate_change_liquid", "運命変更液"]];
   let priorityResource;
   function clearPriorityResource() {
     if (!priorityResource) return;
@@ -535,7 +540,7 @@
     const resources = [...root.querySelectorAll("section,div")].find(element => !element.closest("[data-ha4]") &&
       /^獲得リソース(?:$|[・\s])/.test(element.firstElementChild?.textContent.trim() ?? ""));
     const labels = [...root.querySelectorAll("span,strong,p")].filter(element => !element.closest("[data-ha4]"));
-    const drops = priorityKinds.flatMap(([id, name]) => {
+    const drops = priorityKinds.flatMap(([id, name, image]) => {
       const count = entries => (Array.isArray(entries) ? entries : []).reduce((total, entry) => {
         const known = !entry?._artifact && ((entry?.label || exploreItemName(entry)) === name ||
           [entry?.type, entry?.item_id, entry?.source_item_id, entry?.m_items?.id, entry?.id].includes(id));
@@ -550,7 +555,7 @@
       const quantity = card?.textContent.normalize("NFKC").match(/[x×]\s*(\d[\d,]*)/);
       amount ||= quantity ? Number(quantity[1].replaceAll(",", "")) : 0;
       return Number.isSafeInteger(amount) && amount > 0 ? [{ id, name, amount,
-        covered: !!resources?.contains(label), image: card?.querySelector("img")?.src || `/images/icons/ui/${id}.png` }] : [];
+        covered: !!resources?.contains(label), image: card?.querySelector("img")?.src || image || `/images/icons/ui/${id}.png` }] : [];
     });
     if (!drops.length) { clearPriorityResource();return; }
     const section = resources ?? (priorityResource?.root === root && priorityResource.own ? priorityResource.section : null);

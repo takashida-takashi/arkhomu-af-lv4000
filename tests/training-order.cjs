@@ -3,7 +3,7 @@ const scope = { document: { addEventListener() {}, dispatchEvent() {} }, Event: 
 for (const file of ["feature-names.js", "training-routes-main.js"]) {
   let source = fs.readFileSync(path.join(__dirname, "../extension", file), "utf8");
   if (file === "training-routes-main.js") source = source.replace("  globalThis.hakoAfTrainingRoutesMain = globalThis[singleton] = { read,", `
-  globalThis.orderDraftTest = { syncSkillOrderDraft, queue(instance, pending) {
+  globalThis.orderDraftTest = { syncSkillOrderDraft, acceptSkillMode, queue(instance, pending) {
     enabled = true;targets.set(pending.id, { routeId: pending.routeId, skillStateRevision: pending.revision });
     orderDrafts.set(instance, pending);
   }, unbind(id) { targets.delete(id); } };
@@ -57,3 +57,7 @@ for (const flex of [false, true]) {
   scope.orderDraftTest.syncSkillOrderDraft(instance, "owned");assert.equal(writes, 1, "Unbinding cancels pending UI work");
 }
 console.log("Training order: mixed ordinary/permanent processing, typed IDs, R6, reserves, legacy routes, native editing drafts, reused details and manual edits passed.");
+const modeRoot=mode=>({querySelector:()=>({getAttribute:()=>mode})}),binding={routeId:'route',skillStateRevision:1,skillOrderRevision:1};
+assert.equal(scope.orderDraftTest.acceptSkillMode('owned',binding,modeRoot('official')),true);
+assert.equal(scope.orderDraftTest.acceptSkillMode('owned',binding,modeRoot('pve')),false,'Switching views cannot redirect an in-flight route application');
+assert.equal(scope.orderDraftTest.acceptSkillMode('owned',{...binding,skillOrderRevision:2},modeRoot('pve')),true,'An explicit new application can target another set');
