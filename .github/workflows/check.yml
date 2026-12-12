@@ -30,6 +30,7 @@ jobs:
           node tests/update-check.cjs
           node tests/desktop-update.cjs
           node tests/forecast-target.cjs
+          node tests/calculator-copy.cjs
           node tests/artifact-variants.cjs
           node tests/artifact-favorites.cjs
           node tests/native-sort-stability.cjs
@@ -42,6 +43,8 @@ jobs:
           node tests/enhance-potion.cjs
           node tests/popup-dismiss.cjs
           node tests/public-stat-copy.cjs
+          node tests/native-reader-binding.cjs
+          node tests/shop-notifications.cjs
           node tests/member-actions.cjs
           node tests/display-timeouts.cjs
           node tests/guild-fields.cjs

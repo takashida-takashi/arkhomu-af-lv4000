@@ -134,7 +134,9 @@
     panel.append(fields, editor, output, el("p", "★5.9は星内の上位90〜100%の帯です。OPの組み合わせは自由に試算できます。"));update();return panel;
   }
   function restore(node, state, text = state.native) {
-    if (node.textContent === state.painted) node.textContent = text;
+    if (state.gems) {
+      node.querySelector('[data-ha4="op-decimal"]')?.remove();node.removeAttribute("data-ha4-decimal");
+    } else if (node.textContent === state.painted) node.textContent = text;
     for (const [key, value] of Object.entries(state.attributes)) if (node.getAttribute(key) === state.applied[key]) {
       if (value == null) node.removeAttribute(key);else node.setAttribute(key, value);
     }
@@ -145,6 +147,10 @@
       const [node, inherited] = queue.pop();if (!node || typeof node !== "object") continue;
       const key = typeof node.key === "string" && node.key.match(/^at-\d+-(.+)$/)?.[1] || inherited;
       if (key && node.el?.nodeType === 1 && root.contains(node.el) && typeof node.children === "string" && /^[★☆]+$/.test(node.children)) targets.set(node.el, { key, text: node.children });
+      if (key && node.el?.nodeType === 1 && root.contains(node.el) && node.el.matches(".af-loot__gems")) {
+        const text = node.props?.["aria-label"];
+        if (typeof text === "string" && /^★+$/.test(text)) targets.set(node.el, { key, text, gems: true });
+      }
       if (node.component) queue.push([node.component.subTree, key]);
       else if (node.suspense) queue.push([node.suspense.activeBranch, key]);
       else if (Array.isArray(node.children)) for (const child of node.children) queue.push([child, key]);
@@ -156,9 +162,14 @@
       if (rating == null) { const old = states.get(node);if (old) { restore(node, old, target.text);states.delete(node); }continue; }
       let state = states.get(node);
       if (!state) state = { attributes: { title: node.getAttribute("title"), "aria-label": node.getAttribute("aria-label") }, applied: {} };
-      state.native = target.text;state.painted = "★" + rating.toFixed(1);
+      state.native = target.text;state.gems = target.gems;state.painted = "★" + rating.toFixed(1);
       state.applied = { title: `推定${state.painted}（本体${target.text}）`, "aria-label": `推定${state.painted}` };
-      if (node.textContent !== state.painted) node.textContent = state.painted;
+      if (target.gems) {
+        let badge = node.querySelector('[data-ha4="op-decimal"]');
+        if (!badge) { badge = el("span");badge.dataset.ha4 = "op-decimal";node.append(badge); }
+        if (badge.textContent !== state.painted) badge.textContent = state.painted;
+        node.setAttribute("data-ha4-decimal", "");
+      } else if (node.textContent !== state.painted) node.textContent = state.painted;
       for (const [key, value] of Object.entries(state.applied)) if (node.getAttribute(key) !== value) node.setAttribute(key, value);
       states.set(node, state);
     }

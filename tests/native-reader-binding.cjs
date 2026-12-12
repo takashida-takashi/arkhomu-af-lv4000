@@ -1,0 +1,13 @@
+const fs = require("node:fs"), vm = require("node:vm"), path = require("node:path"), assert = require("node:assert/strict");
+const source = fs.readFileSync(path.join(__dirname, "../extension/party-share-main.js"), "utf8");
+const start = source.indexOf("  function destructuredFrom"), end = source.indexOf("  async function loadReaders", start);
+const scope = {};vm.createContext(scope);vm.runInContext(source.slice(start, end), scope);
+const get = text => scope.destructuredFrom(text, "effectiveTrainingBonus");
+assert.equal(get("const {getStats:U,effectiveTrainingBonus:F}=useMonster(A,G);"), "useMonster");
+assert.equal(get("const p=ref(false),X=useMonster(A,G),{getStats:U,effectiveTrainingBonus:F,skillCapacity:Ot}=X,{t:Io}=useI18n();"), "useMonster");
+assert.equal(get("const X=wrong();function setup(){const X=right(A),{effectiveTrainingBonus:F}=X;}"), "right", "Use the nearest preceding controller assignment");
+assert.equal(get("const $ctx=training(A),{effectiveTrainingBonus}=$ctx;"), "training");
+assert.equal(get("const A=props,{effectiveTrainingBonus:F}=A;const X=controller(A),{effectiveTrainingBonus:G}=X;"), "controller", "Skip fields passed as props");
+assert.throws(() => get("const {effectiveTrainingBonus:F}=unknown;"), /data/);
+assert.throws(() => get("const {effectiveTrainingBonusElse:F}=other();"), /data/);
+console.log("Native readers: direct and factored controllers, aliases, nearest local binding and missing-property rejection passed.");

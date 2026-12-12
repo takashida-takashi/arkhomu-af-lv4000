@@ -20,7 +20,11 @@
 
 [data-ha4="detail-value"] > span { flex: none; margin-inline-start: 0; }
 
+.af-loot__gems[data-ha4-decimal] > i { display: none; }
+.af-loot__gems[data-ha4-decimal] { white-space: nowrap; width: auto; font-size: 11px; }
+
 .fx-item__rows > div:has(> dd > [data-ha4="detail-value"]),
+.af-loot__row:has(> dd > [data-ha4="detail-value"]),
 .item-detail-section .grid > div:has(> span > [data-ha4="detail-value"]) { align-items: start; }
 
 [data-ha4="detail-legend"], [data-ha4="detail-sum"], [data-ha4="market-value"], [data-ha4="overlay"] {
@@ -74,6 +78,10 @@
 /* Keep the game's floating copy and favorite buttons aligned with the item, below the added row. */
 .item-detail-panel:has(> [data-ha4="detail-tools"]) > .absolute.top-2 {
   top: calc(.5rem + var(--ha4-detail-tools-height) + .625rem);
+}
+
+.item-detail-panel:has(> [data-ha4="detail-tools"]) > .absolute.top-5 {
+  top: calc(1.25rem + var(--ha4-detail-tools-height) + .625rem);
 }
 
 [data-ha4="copy-forecast"] {
@@ -233,6 +241,7 @@ li:has(> [data-ha4="explore-card"][data-matches]) { position: relative; }
 }
 
 .fx-item-detail dd:has(> [data-ha4="detail-value"]),
+.af-loot__value:has(> [data-ha4="detail-value"]),
 .item-detail-section span:has(> [data-ha4="detail-value"]) { text-align: end; }
 
 [data-ha4="filter"], [data-ha4="filter-popup"], [data-ha4="filter-section-pages"] {

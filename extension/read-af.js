@@ -308,7 +308,7 @@
     }
     if (decomposeState) {
       if (typeof itemId === "string" || typeof itemId === "number") data.id = String(itemId);
-      data.decomposable = artifact.is_favorite || artifact.is_equipped || decomposeState.protectedIds.has(itemId) ? false :
+      data.decomposable = artifact.is_favorite || artifact.is_equipped || artifact.is_protected || decomposeState.protectedIds.has(itemId) ? false :
         decomposeState.ready && itemId != null ? true : null;
     }
     return data;

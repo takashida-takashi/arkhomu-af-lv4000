@@ -47,10 +47,16 @@
   }
 
   function destructuredFrom(source, property) {
-    const pattern = new RegExp(`\\{[^{}]*\\b${property}\\s*(?::\\s*[$\\w]+)?(?=\\s*[,}])[^{}]*?\\}\\s*=\\s*([$\\w]+)\\(`);
-    const match = pattern.exec(source);
-    if (!match) throw new Error("Native party data unavailable");
-    return match[1];
+    const pattern = new RegExp(`\\{[^{}]*\\b${property}\\s*(?::\\s*[$\\w]+)?(?=\\s*[,}])[^{}]*?\\}\\s*=\\s*([$\\w]+)\\s*(\\()?`, "g");
+    for (const match of source.matchAll(pattern)) {
+      if (match[2]) return match[1];
+      // Recent panels keep the controller in a local; skip plain prop destructuring.
+      const local = match[1].replace(/\$/g, "\\$");
+      const assignments = [...source.slice(0, match.index).matchAll(new RegExp(`(?:^|[^$\\w])${local}\\s*=\\s*([$\\w]+)\\s*(\\()?`, "g"))];
+      const assigned = assignments.at(-1);
+      if (assigned?.[2]) return assigned[1];
+    }
+    throw new Error("Native party data unavailable");
   }
 
   async function loadReaders() {

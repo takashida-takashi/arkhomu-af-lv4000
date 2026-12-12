@@ -1241,11 +1241,13 @@
       const type = selected.textContent.includes("通常") ? "normal" : "special";
       const cards = [...el.querySelectorAll(".shop-cell-nolp")].map(cell => cell.closest('[role="button"][tabindex="0"]')).filter(Boolean);
       const remaining = type === "normal" ? cards.map(card => {
+        const stock = card.querySelector("[data-shop-stock]");
+        if (stock) return stock.getAttribute("data-shop-stock") === "left" ? 1 : 0;
         const quantity = [...card.querySelectorAll("span")].find(span =>
-          !span.childElementCount && /^のこり\s*[\d,]+$/.test(span.textContent.trim()));
+          !span.childElementCount && /^(?:のこり|在庫)\s*[\d,]+$/.test(span.textContent.trim()));
         return quantity ? Number(quantity.textContent.replace(/[^\d]/g, "")) : null;
       }) : [];
-      const countdown = el.textContent.match(/次回更新まで\s*(\d+:\d{2}:\d{2})/);
+      const countdown = el.textContent.match(/(?:次回更新まで|次の入れ替えまで)\s*(\d+:\d{2}:\d{2})/);
       const empty = el.textContent.includes("陳列はありません");
       if ((cards.length || empty) && !remaining.includes(null) && !el.textContent.includes("更新待ち")) {
         const id = type === "special" ? "npcLimited" : "npcNormal";
@@ -1254,19 +1256,20 @@
         const rotation = delay ? now + delay : 0;
         remember(id, "stock", shopStockMessage(type, count),
           stockUntil(rotation), reportLinks[id],
-          JSON.stringify(cards.map((card, index) => [card.querySelector("img")?.getAttribute("src"), remaining[index]])), rotation);
+          JSON.stringify(cards.map((card, index) => [card.querySelector("img")?.getAttribute("src"), remaining[index], card.querySelector("[data-shop-stock]")?.textContent])), rotation);
       }
     }
-    if (name === "FlexShopMedalExchange" || name === "FlexShopMarkExchange") {
-      const medal = name === "FlexShopMedalExchange";
+    if (["FlexShopMedalExchange", "FlexShopMarkExchange", "ShopMedalExchangeClassic", "ShopMarkExchangeClassic"].includes(name)) {
+      const medal = name === "FlexShopMedalExchange" || name === "ShopMedalExchangeClassic";
       const quotas = [...el.querySelectorAll("span")].filter(node => !node.childElementCount)
         .map(node => node.textContent.match(/(?:今週|今日)あと\s*([\d,]+)\s*\/\s*([\d,]+)/)).filter(Boolean);
-      if (quotas.length) {
+      const exhausted = el.querySelectorAll("li[data-limit]").length;
+      if (quotas.length || exhausted) {
         const count = quotas.filter(([, remaining]) => Number(remaining.replaceAll(",", "")) > 0).length;
         const label = medal ? "勲章" : "踏破";
         const until = medal ? expires + ((7 - new Date(now + jstOffset).getUTCDay()) % 7) * dayMs : expires;
         remember(medal ? "npcMedal" : "npcMark", label, count ? `交換枠が残る品 ${count}種（確認時点）` : "",
-          until, reportLinks[medal ? "npcMedal" : "npcMark"], quotas.map(quota => quota[0]).join("|"));
+          until, reportLinks[medal ? "npcMedal" : "npcMark"], JSON.stringify([quotas.map(quota => quota[0]), exhausted]));
       }
     }
     if (isArkShop && el.getClientRects().length) {
@@ -1283,7 +1286,7 @@
       const cards = [...el.querySelectorAll('[role="button"][tabindex="0"]')].filter(card =>
         card.matches(".rounded-lg.flex.flex-col.items-center"));
       if (cards.length || el.textContent.includes("陳列はありません")) {
-        const count = cards.filter(card => !card.textContent.includes("本日上限")).length;
+        const count = cards.filter(card => !card.querySelector('[data-shop-stock="out"]') && !card.textContent.includes("本日上限")).length;
         const label = name === "GuildMemberShopView" ? "個人向け" : "ギルド資金";
         remember("guildShop", label, count ? `${label}　購入枠が残る品 ${count}種（確認時点）` : "",
           expires, reportLinks.guildShop, JSON.stringify([cards.length, count]));
@@ -1299,7 +1302,7 @@
     }
   }
 
-  const homeObserverNames = new Set(["FlexShopBuy", "ShopNpcModal", "FlexShopMedalExchange", "FlexShopMarkExchange", "FlexArkShopPage", "ArkShopModal",
+  const homeObserverNames = new Set(["FlexShopBuy", "ShopNpcModal", "FlexShopMedalExchange", "FlexShopMarkExchange", "ShopMedalExchangeClassic", "ShopMarkExchangeClassic", "FlexArkShopPage", "ArkShopModal",
     "GuildShopView", "GuildMemberShopView", "FlexWorldBaseHomeScreen",
     "SlotHallClassic", "FlexSlotHall"]);
 

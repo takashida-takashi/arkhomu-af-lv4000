@@ -1316,6 +1316,8 @@
     initializeMaterialTables();
 
     function parseText(text) {
+        // Native copies now end with a share ID, including AFs without a passive.
+        text = text.replace(/\s*\[AF:[^\]\r\n]+\]\s*$/i, '').trim();
         let name = "不明なアイテム";
         let curLv = 1;
         let power = 0;

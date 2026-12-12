@@ -248,15 +248,17 @@
 
   function detailData(root) {
     const flex = root.matches(".fx-item-detail");
-    const hero = root.querySelector(flex ? ":scope > .fx-item__hero--artifact" : ":scope > .artifact-detail-shell");
+    const card = root.querySelector(":scope > .af-loot");
+    const hero = card?.querySelector(".af-loot__title") ?? root.querySelector(flex ? ":scope > .fx-item__hero--artifact" : ":scope > .artifact-detail-shell");
     if (!hero) return null;
-    const head = hero.querySelector(".artifact-name");
-    const alternate = flex ? plain(hero.querySelector(".fx-item__base-name"))
+    const head = hero.querySelector(card ? ".af-loot__name" : ".artifact-name");
+    const alternate = card ? plain(hero.querySelector(".af-loot__base")) : flex ? plain(hero.querySelector(".fx-item__base-name"))
       : (head?.nextElementSibling?.matches("span.leading-tight.text-text-muted") ? plain(head.nextElementSibling) : "");
-    const name = plain(head);
-    const level = levelForName(name, alternate);
+    const levelText = card ? " " + plain(hero.querySelector(".af-loot__level")) : "";
+    const name = plain(head) + levelText;
+    const level = card ? levelFrom(levelText) : levelForName(name, alternate);
     if (level === null) return null;
-    const p = root.querySelector(flex ? ":scope > .fx-item__power .fx-item__power-value" :
+    const p = card?.querySelector(".af-loot__power > b") ?? root.querySelector(flex ? ":scope > .fx-item__power .fx-item__power-value" :
       ":scope > .artifact-power-box .artifact-power-value");
     const power = readPower(p);
     const metrics = new Map();
@@ -264,19 +266,21 @@
     let passive = "";
     if (power) metrics.set(POWER, power);
 
-    for (const section of root.querySelectorAll(flex ? ":scope > .fx-item__section" : ":scope > .item-detail-section")) {
-      const heading = section.firstElementChild;
+    const sections = card ? card.querySelectorAll(":scope > .af-loot__divider") :
+      root.querySelectorAll(flex ? ":scope > .fx-item__section" : ":scope > .item-detail-section");
+    for (const section of sections) {
+      const heading = card ? section : section.firstElementChild;
       const title = plain(heading);
       if (title === "装備パッシブ") {
-        const nameEl = flex ? section.querySelector(".fx-item__passive-name") : heading.nextElementSibling;
+        const nameEl = card ? card.querySelector(".af-loot__passive-name") : flex ? section.querySelector(".fx-item__passive-name") : heading.nextElementSibling;
         passive = plain(nameEl).replace(/^パッシブ\s*/, "").trim();
       }
       if (!heading?.matches("h3,h4") || !(title === "特性" || title.startsWith("ステータス"))) continue;
       const rows = heading.nextElementSibling;
       if (!rows) continue;
       for (const row of rows.children) {
-        if (row.children.length !== 2) continue;
-        const [labelEl, valueEl] = row.children;
+        if (!card && row.children.length !== 2) continue;
+        const [labelEl, valueEl] = card ? [row.querySelector("dt"), row.querySelector("dd")] : row.children;
         const displayLabel = plain(labelEl).replace(/[★☆]/g, "").trim();
         const label = labelFor(displayLabel);
         const value = valueFrom(nativeText(valueEl));
@@ -287,12 +291,13 @@
         const key = isTrait
           ? knownTraitKeys.find(key => labelFor(effectOption(key).label) === label)
           : Object.keys(parameters).map(key => "stat_" + key).find(key => effectOption(key).label === label);
-        const stars = (plain(labelEl).match(/★/g) ?? []).length;
+        const gems = row.querySelector(".af-loot__gems");
+        const stars = (gems ? gems.querySelectorAll("i.on").length : (plain(labelEl).match(/★/g) ?? []).length);
         if (key && !metrics.has(key)) metrics.set(key, { ...value, stars });
         entries.push({ el: valueEl, value, displayLabel, stars, isTrait });
       }
     }
-    const sum = sumRates(metrics);
+    const sum = sumRates(metrics, true);
     if (sum) metrics.set(SUM, sum);
     return { hero, name, baseName: alternate || name, level, p, power, entries, sum, metrics, passive };
   }
@@ -318,7 +323,7 @@
 
   function renderForecastCopy(root, detail) {
     const original = root.querySelector(".fx-item__hero--artifact .fx-item__copy") ??
-      root.querySelector(':scope > button[title*="性能をテキストでコピー"], :scope > div > button[title*="性能をテキストでコピー"]');
+      root.querySelector('button[title*="性能をテキストでコピー"]');
     let button = forecastCopyButtons.get(root);
     if (!button) {
       button = node("button", "copy-forecast", copyLabel());
@@ -611,11 +616,11 @@
   }
 
   function placeClassicFilter(type, controls, anchor, items, virtual, grid) {
-    const sortRow = controls && Array.from(controls.children).find(child =>
-      child.classList.contains("min-h-[36px]") && Array.from(child.querySelectorAll("label"))
-        .some(label => nativeText(label).startsWith("並び順")));
+    const sort = controls && Array.from(controls.querySelectorAll("select")).find(select =>
+      nativeText(select.closest("label")).startsWith("並び順"));
+    const sortRow = sort?.closest(".min-h-\\[36px\\]") ?? sort?.closest("label")?.parentElement;
     const active = filterGroup(type, controls || anchor, controls ? "inside" : "before", items,
-      virtual, sortRow || controls || anchor, sortRow?.querySelector("select"), grid);
+      virtual, sortRow || controls || anchor, sort, grid);
     if (controls) panels.get(controls).element.hidden = !sortRow &&
       !!Array.from(controls.querySelectorAll("button")).find(button =>
         nativeText(button).includes("並び替え・絞り込み"));

@@ -9,7 +9,7 @@ async function run({ count = 6000, prefilled = 0, pulls = 1000, cancelAt, failAt
   assert.notEqual(source, exposed);vm.runInContext(exposed, scope);
   const plan = { enabled: true }, selected = new Map();
   const items = Array.from({ length: count }, (_, index) => ({ id: "AF " + index, power: 1000, m_items: { rank: 10 }, _artifact: {} }));
-  const protectedItems = ["is_equipped", "is_favorite"].map(flag => ({ id: flag, power: 100000, m_items: { rank: 10 }, _artifact: { [flag]: true } }));
+  const protectedItems = ["is_equipped", "is_favorite", "is_protected"].map(flag => ({ id: flag, power: 100000, m_items: { rank: 10 }, _artifact: { [flag]: true } }));
   for (const item of items.slice(0, prefilled)) selected.set(item.id, item);
   const auto = {}, option = { value: "5000", disabled: false, parentElement: { parentElement: { parentElement: auto } } };
   const root = { isConnected: true, querySelector: selector => selector === "#agacha-auto-set" ? option :
@@ -28,7 +28,7 @@ async function run({ count = 6000, prefilled = 0, pulls = 1000, cancelAt, failAt
     grid: { vnode: { el: { isConnected: true }, children: { default: ({ item }) => ({ props: { item, onClick: () => toggle(item) } }) } } }, message: "" };
   const api = scope.hakoAfGachaSets.start({ dependencies() {}, readThrough() {}, currentPlan: () => plan });
   await api.useSets(state, pulls);
-  assert.equal(Boolean(state.busy), false);assert.equal(selected.has("is_equipped"), false);assert.equal(selected.has("is_favorite"), false);
+  assert.equal(Boolean(state.busy), false);for (const item of protectedItems) assert.equal(selected.has(item.id), false, item.id + " must never be added to the cart");
   return { selected, state, clock, pauses };
 }
 (async () => {

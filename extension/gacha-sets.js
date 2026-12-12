@@ -169,9 +169,9 @@
     }
 
     function fits(state, item, excluded) {
-      return item?.id != null && !item._artifact?.is_equipped && !item._artifact?.is_favorite &&
+      return item?.id != null && !item._artifact?.is_equipped && !item._artifact?.is_favorite && !item._artifact?.is_protected &&
         !excluded.has(item.id) && (state.classic || !state.grid.props.dim(item)) &&
-        !state.store?.isArtifactFavoriteUpdating?.(item.id);
+        !state.store?.isArtifactFavoriteUpdating?.(item.id) && !state.store?.isArtifactProtectUpdating?.(item.id);
     }
 
     function eligible(state, multiple) {
