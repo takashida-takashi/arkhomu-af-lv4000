@@ -627,6 +627,48 @@
     button.click();
   }
 
+  let positionPath = "", bossPosition = false, homePosition = false, positionedResult, positionedSummary = false, cancelPosition;
+  function resetExplorePosition(root, stores, summaryShown, replay) {
+    const path = location.pathname, resultPage = /^\/(?:f\/)?explore-result\/?$/.test(path);
+    const home = /^\/(?:f\/?|(?:f\/)?home\/?)?$/.test(path);
+    if (positionPath !== path) {
+      homePosition = home && bossPosition;
+      bossPosition = false;positionPath = path;cancelPosition?.();
+    }
+    const current = stores?.get("exploreResult")?.current;
+    let anchor;
+    if (resultPage && current?.kind === "boss" && current.result) {
+      bossPosition = true;
+      anchor = root.querySelector(".explore-result-page,.fx-result");
+      if (!anchor?.getClientRects().length || positionedResult === current.result && (positionedSummary || !summaryShown)) return;
+      positionedResult = current.result;positionedSummary = summaryShown;
+    } else if (home && homePosition) {
+      anchor = root.querySelector("[data-home-tutorial-root],.fx-home,[data-ha4-home-root],main");
+      if (!anchor?.getClientRects().length || anchor.closest(".explore-result-page,.fx-result")) return;
+      homePosition = false;replay = null;
+    } else return;
+    cancelPosition?.();
+    const timers = [], events = ["wheel", "touchstart", "pointerdown", "keydown"];
+    let stopped = false, frame;
+    const stop = event => {
+      if (event?.type === "keydown" && !["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " ", "Tab"].includes(event.key)) return;
+      stopped = true;timers.forEach(clearTimeout);cancelAnimationFrame(frame);
+      events.forEach(type => document.removeEventListener(type, stop, true));
+      if (cancelPosition === stop) cancelPosition = null;
+    };
+    const top = () => {
+      if (stopped || location.pathname !== path || !anchor.isConnected) return stop();
+      // Cancel the game's retained scroll-to-bottom request before resetting its container.
+      replay?.scrollToTop?.();
+      for (let el = anchor; el; el = el.parentElement) if (el.scrollTop) el.scrollTo({ top: 0, behavior: "instant" });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    };
+    cancelPosition = stop;events.forEach(type => document.addEventListener(type, stop, { capture: true, passive: true }));
+    top();frame = requestAnimationFrame(top);
+    for (const delay of [100, 300, 600]) timers.push(setTimeout(top, delay));
+    timers.push(setTimeout(stop, 700));
+  }
+
   function readDrops(artifactSnapshot, powerOf, powerVersion, requestPower, summaryProps) {
     if (!options.explore) return;
     const current = summaryProps?.result ? summaryProps : appProperties()?.$pinia?._s?.get("exploreResult")?.current;
@@ -1526,7 +1568,7 @@
   document.addEventListener("click", handleQuote, true);
   document.addEventListener("keydown", handleQuote, true);
   globalThis.hakoAfExtrasMain = { readDrops, readExploreAnalysis, dropType, exploreGroup, prioritizeExploreResource, readInventoryItem, readSkillEditor, readSkillToggle, observeGachaReveal, gachaStage, readGachaCard,
-    prepareQuote, indexChatReplies, skipExploreLogs, observeAlertPage, homeObserverNames, openWatchedItem, readSlotBonus,
+    prepareQuote, indexChatReplies, skipExploreLogs, resetExplorePosition, observeAlertPage, homeObserverNames, openWatchedItem, readSlotBonus,
     hiddenTitlesEnabled: () => options.hiddenTitles === true,
     enhanceEstimateEnabled: () => options.enhanceEstimate === true, readEnhanceEstimate, watchMarketPrices,
     marketWatchEnabled: () => options.marketWatch === true, readMarketItemPrices, readMarketWatchItem, readMarketWatchSkill };

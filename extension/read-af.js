@@ -393,8 +393,52 @@
   }
 
   function exploreToolbar(root) {
-    return root.querySelector(".fx-summary__toolbar") ?? [...root.querySelectorAll("h3")]
-      .find(el => /^(?:獲得アイテム|ドロップ)\s*\(/.test(el.textContent.trim()))?.parentElement;
+    return root.querySelector('[data-testid="result-loot"] > .rs-plate,.fx-summary__toolbar') ?? [...root.querySelectorAll("h3")]
+      .find(el => /^(?:獲得アイテム|ドロップ|手に入れた物)\s*\(/.test(el.textContent.trim()))?.parentElement;
+  }
+
+  function exploreBindings(instance) {
+    const direct = dependencies(instance.effect);
+    const isPager = ref => typeof ref?.fn === "function" && /\.slice\(/.test(String(ref.fn)) && /\.push\(null\)/.test(String(ref.fn));
+    const cardItems = direct.find(ref => dependencies(ref).some(isPager));
+    const pageItems = direct.find(isPager) ?? dependencies(cardItems).find(isPager);
+    if (!pageItems) return;
+    const refs = dependencies(pageItems);
+    const size = refs.find(ref => Number.isSafeInteger(ref.value) && ref.value > 1);
+    const sorted = refs.find(ref => Array.isArray(ref.value) && ref.value.every(item => item == null || typeof item === "object"));
+    const offsets = refs.find(ref => ref !== sorted && Array.isArray(ref.value) && ref.value.length && ref.value.every(Number.isSafeInteger));
+    const total = direct.find(ref => ref !== pageItems && dependencies(ref).includes(offsets ?? sorted) &&
+      Number.isSafeInteger(ref.value) && (offsets || /Math\.ceil/.test(String(ref.fn))));
+    if (size && sorted && total) return { pageItems, cardItems, size, sorted, total };
+  }
+
+  function explorePages(items, capacity, wide) {
+    const pages = [[]];let used = 0;
+    for (const item of items) {
+      const span = wide && item?._artifact ? 2 : 1;
+      const space = wide && span > 10 - used % 10 ? 10 - used % 10 : 0;
+      if (used + space + span > capacity && pages.at(-1).length) { pages.push([]);used = 0; }
+      else used += space;
+      pages.at(-1).push(item);used += span;
+    }
+    return pages;
+  }
+
+  function explorePager(tree) {
+    const queue = [tree];
+    while (queue.length) {
+      const node = queue.pop();if (!node) continue;
+      const name = (node.component?.type ?? node.type)?.__name;
+      if (["ResultLootSection", "ExploreResultLootSection"].includes(name) &&
+          typeof node.props?.onPrev === "function" && typeof node.props?.onNext === "function") return { node, props: node.props };
+      const children = node.children;
+      const [back, label, forward] = Array.isArray(children) && children.length === 3 ? children : [];
+      if (back?.type === "button" && label?.type === "span" && forward?.type === "button" &&
+          back.children === "◀" && forward.children === "▶" && /^\s*\d+\s*\/\s*\d+\s*$/.test(label.children)) {
+        return { back, label, forward, props: { page: Number(label.children.split("/")[0]), onPrev: back.props?.onClick, onNext: forward.props?.onClick } };
+      }
+      if (Array.isArray(children)) queue.push(...children);
+    }
   }
 
   let resourceLayout;
@@ -430,24 +474,29 @@
   }
 
   function exploreView(instance, toolbar, name) {
-    if (exploreViews.has(instance)) return exploreViews.get(instance);
     if (!toolbar || !instance?.effect) return;
+    if (exploreViews.has(instance)) {
+      const view = exploreViews.get(instance);
+      if (view.toolbar !== toolbar) { view.toolbar = toolbar;view.cache = null;instance.proxy?.$forceUpdate(); }
+      return view;
+    }
     // Find the game's computed result list and pager through Vue's dependencies.
     // The game continues to render its own item cards and detail handlers.
-    const direct = dependencies(instance.effect);
-    const isPager = ref => typeof ref?.fn === "function" && /\.slice\(/.test(String(ref.fn)) && /\.push\(null\)/.test(String(ref.fn));
-    let pageItems = direct.find(isPager);
-    const flex = name === "FlexExploreSummary";
-    const cardItems = flex ? direct.find(ref => dependencies(ref).some(isPager)) : null;
-    pageItems ??= dependencies(cardItems).find(isPager);
-    if (!pageItems || flex && !cardItems || typeof instance.render !== "function") return;
-    const [size, sorted] = dependencies(pageItems);
-    const total = direct.find(ref => ref !== pageItems && dependencies(ref).includes(sorted) &&
-      /Math\.ceil/.test(String(ref.fn)));
-    if (!sorted || !Number.isSafeInteger(size?._value) || !total) return;
+    const bindings = exploreBindings(instance);
+    if (!bindings || typeof instance.render !== "function") return;
+    const { pageItems, cardItems, size, sorted, total } = bindings;
     const descriptor = sorted && Object.getOwnPropertyDescriptor(Object.getPrototypeOf(sorted), "value");
     if (!descriptor?.get) return;
-    const view = { instance, toolbar, page: 1 };
+    const view = { instance, toolbar, pager: { ...explorePager(instance.subTree)?.props } };
+    let selectedPage = view.pager?.page ?? 1;
+    Object.defineProperty(view, "page", { get: () => selectedPage, set(value) {
+      const page = Math.max(1, Math.floor(value) || 1), native = view.pager;
+      selectedPage = page;
+      if (!native || !Number.isSafeInteger(native.page)) return;
+      const action = page < native.page ? native.onPrev : native.onNext;
+      if (typeof action === "function") for (let i = 0; i < Math.min(100_000, Math.abs(page - native.page)); i++) action();
+      native.page = page;
+    } });
     exploreViews.set(instance, view);
     const project = source => {
       const plan = currentExplore === view ? explorePlan : null;
@@ -493,15 +542,22 @@
     };
     const nativeSorted = descriptor.get.bind(sorted);
     const nativeSize = () => size.value;
+    const standardPages = projection => {
+      const capacity = nativeSize(), wide = !!view.toolbar.closest('[data-testid="result-loot"]')?.querySelector(".rs-loot-grid--pc");
+      if (projection.standard?.capacity !== capacity || projection.standard?.wide !== wide) {
+        projection.standard = { capacity, wide, pages: explorePages(projection.items, capacity, wide) };
+      }
+      return projection.standard.pages;
+    };
     const totalPages = projection => projection.plan.paging === "all" ? 1 : projection.plan.paging === "priority" ?
-      Math.max(1, projection.pages.length) : Math.max(1, Math.ceil(projection.items.length / nativeSize()));
+      Math.max(1, projection.pages.length) : standardPages(projection).length;
     const visibleItems = () => {
       const projection = project(nativeSorted());
       if (!projection) return null;
       const page = view.page = Math.min(view.page, totalPages(projection));
       if (projection.plan.paging === "all") return projection.items;
       if (projection.plan.paging === "priority") return projection.pages[page - 1] ?? [];
-      return projection.items.slice((page - 1) * nativeSize(), page * nativeSize());
+      return standardPages(projection)[page - 1] ?? [];
     };
     readThrough(total, native => {
       const projection = project(nativeSorted());
@@ -515,28 +571,21 @@
       const source = nativeSorted();
       if (oldSource && oldSource !== source) view.page = 1;
       const tree = originalRender.apply(this, args);
+      const pager = explorePager(tree);
+      if (pager) view.pager = { ...pager.props };
       const projection = project(source);
-      if (!projection) return tree;
+      if (!projection) { selectedPage = view.pager?.page ?? 1;return tree; }
       const count = totalPages(projection);
-      const queue = [tree];
-      while (queue.length) {
-        const vnode = queue.pop();
-        if (!vnode) continue;
-        const children = vnode.children;
-        const [back, label, forward] = Array.isArray(children) && children.length === 3 ? children : [];
-        if (back?.type === "button" && label?.type === "span" && forward?.type === "button" &&
-            back.children === "◀" && forward.children === "▶" && /^\s*\d+\s*\/\s*\d+\s*$/.test(label.children)) {
-          for (const [button, step, disabled] of [[back, -1, view.page <= 1], [forward, 1, view.page >= count]]) {
-            button.props = { ...button.props, disabled, onClick: () => {
-              view.page = Math.max(1, Math.min(count, view.page + step));
-              instance.proxy?.$forceUpdate();
-            } };
+      const move = step => { view.page = Math.max(1, Math.min(count, view.page + step));instance.proxy?.$forceUpdate(); };
+      if (pager?.node) {
+        pager.node.props = { ...pager.node.props, page: view.page, totalPages: count, "total-pages": count,
+          onPrev: () => move(-1), onNext: () => move(1) };
+      } else if (pager) {
+          for (const [button, step, disabled] of [[pager.back, -1, view.page <= 1], [pager.forward, 1, view.page >= count]]) {
+            button.props = { ...button.props, disabled, onClick: () => move(step) };
             if (button.dynamicProps && !button.dynamicProps.includes("onClick")) button.dynamicProps = [...button.dynamicProps, "onClick"];
           }
-          label.children = `${view.page} / ${count}`;
-          break;
-        }
-        if (Array.isArray(children)) queue.push(...children);
+          pager.label.children = `${view.page} / ${count}`;
       }
       return tree;
     };
@@ -611,7 +660,7 @@
     const marketPage = /^\/(?:f\/)?market\/?$/.test(location.pathname);
     if (estimateEnabled && marketPage) extras.watchMarketPrices(stores?.get("marketInfo"));
     const watchMarket = marketPage && extras?.marketWatchEnabled();
-    let marketWatchRoot;
+    let marketWatchRoot, replay;
     const watchPrices = new Map();
     const marketCache = watchMarket ? stores?.get("marketInfo")?.cache : null;
     const pending = [[root._vnode, null, null, null, null, null, null, null, null]];
@@ -626,6 +675,7 @@
       const instance = vnode.component;
       const props = instance?.props ?? vnode.props;
       const name = instance?.type?.__name ?? vnode.type?.__name;
+      if (name === "BattleReplayContent") replay = instance.exposed;
       if (name === "ExploreResultLootDisposeDialog" && typeof props?.disposedIds?.has === "function") disposedIds = props.disposedIds;
       // The classic mating page labels exactly its two selected parents as unavailable (already set).
       if (matingPage && name === "MonsterList" && instance?.parent?.type?.__name === "mating" &&
@@ -748,7 +798,7 @@
           const drops = !foundSummary && extras?.readDrops(snapshot, cachedPower, powerConfig, configFromCache, props);
           const toolbar = exploreToolbar(el);
           const view = drops && exploreView(instance, toolbar, name);
-          const summary = el.querySelector(".fx-summary__totals,.result-summary-totals");
+          const summary = el.querySelector(".fx-summary__totals,.result-summary-totals") ?? el.querySelector(".rs-banner")?.parentElement;
           if (!foundAnalysis && summary) {
             extras?.prioritizeExploreResource(el, props);
             const kind = props?.kind ?? stores?.get("exploreResult")?.current?.kind;
@@ -903,6 +953,7 @@
         stores?.get("userProfile")?.profile?.id === favoriteOwner
     });
     extras?.skipExploreLogs(root, stores, summaryShown);
+    extras?.resetExplorePosition(root, stores, summaryShown, replay);
     for (const owner of expeditionOwners) expeditionNative?.sync(owner);
     if (matingPage) trainingRoutes?.legacyMating(legacyMatingParents);
     if (enhanceDetail) {

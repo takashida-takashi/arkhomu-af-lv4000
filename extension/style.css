@@ -214,6 +214,13 @@
   aspect-ratio: 1;
 }
 .item-cell > [data-ha4="explore-card"] { grid-area: 2 / 1; }
+.rs-loot-af__info:has(> [data-ha4="explore-card"]) .rs-loot-af__stars { display: none; }
+.rs-loot-af__info > [data-ha4="explore-card"] { width: 100%; margin-top: 3px; font-size: 10px; line-height: 13px; }
+.rs-loot-af__info [data-ha4="explore-sort-value"], .rs-loot-af__info [data-ha4="explore-match-value"] { flex-wrap: nowrap; }
+.rs-loot-af__info [data-ha4="explore-value-label"] { flex: 1; min-width: 0; }
+.rs-loot-af__info [data-ha4="explore-value-number"] { flex-shrink: 0; font-size: 11px; }
+.rs-loot-af__info [data-ha4="explore-matches"] { padding: 1px 3px; }
+.rs-loot-af__info [data-ha4="explore-match-more"] { line-height: 12px; }
 li:has(> [data-ha4="explore-card"][data-matches]) { position: relative; }
 [data-ha4-sort-layout="list"] { display: flex; flex-direction: column; }
 [data-ha4-sort-layout] > * { order: var(--ha4-order, 0); }

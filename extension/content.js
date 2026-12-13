@@ -181,7 +181,7 @@
     close.addEventListener("click", () => dialog.close());
     header.append(node("h2", "extra-heading", "一致した条件"), close);
     const body = node("div", "extra-section");
-    const name = tile.querySelector(".artifact-name,.fx-item-cell__name")?.textContent.trim();
+    const name = tile.querySelector(".artifact-name,.fx-item-cell__name,.rs-loot-af__name")?.textContent.trim();
     if (name) body.append(node("p", "extra-note", name));
     const list = node("ul", "explore-match-list");
     for (const description of descriptions) list.append(node("li", "explore-match-entry", description));
@@ -228,7 +228,8 @@
         exploreFooters.set(tile, { footer, payload });
       }
       footer.dataset.color = extras.matchColor();
-      if (footer.parentElement !== tile) tile.append(footer);
+      const target = tile.querySelector(".rs-loot-af__info") ?? tile;
+      if (footer.parentElement !== target) target.append(footer);
       decorated.add(footer);
     }
   }

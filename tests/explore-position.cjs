@@ -1,0 +1,28 @@
+const fs = require("node:fs"), path = require("node:path"), vm = require("node:vm"), assert = require("node:assert/strict");
+const source = fs.readFileSync(path.join(__dirname, "../extension/extras-main.js"), "utf8");
+const listeners = new Map(), timers = new Map();let serial = 0, bottom = false, resets = 0;
+const element = parentElement => ({ parentElement, scrollTop: 400, isConnected: true, getClientRects: () => [1], closest: () => null, scrollTo({ top }) { this.scrollTop = top; } });
+const body = element(null), result = element(body), home = element(body), chat = element(body);
+const location = { pathname: "/explore-result" }, window = { scrollY: 500, scrollTo({ top }) { this.scrollY = top; } };
+const document = { addEventListener(type, fn) { listeners.set(type, fn); }, removeEventListener(type, fn) { if (listeners.get(type) === fn) listeners.delete(type); } };
+let current = { kind: "boss", result: {} }, mounted = true;
+const root = { querySelector: () => mounted ? (location.pathname === "/" ? home : result) : null };
+const replay = { scrollToTop() { bottom = false;result.scrollTop = 0;resets++; } };
+const stores = new Map([["exploreResult", { get current() { return current; } }]]);
+const scope = { location, window, document, setTimeout: (fn, delay) => { const id = ++serial;timers.set(id, { fn, delay });return id; },
+  clearTimeout: id => timers.delete(id), requestAnimationFrame: fn => { const id = ++serial;timers.set(id, { fn, delay: 16 });return id; }, cancelAnimationFrame: id => timers.delete(id) };
+vm.createContext(scope);vm.runInContext(source.slice(source.indexOf("  let positionPath"), source.indexOf("  function readDrops")), scope);
+const scan = summary => scope.resetExplorePosition(root, stores, summary, replay);
+const run = delay => { for (const [id, task] of [...timers]) if (task.delay === delay) { timers.delete(id);task.fn(); } };
+scan(false);assert.equal(result.scrollTop, 0);assert.equal(window.scrollY, 0);assert.equal(chat.scrollTop, 400, "Do not touch chat scroll position");
+bottom = true;result.scrollTop = 800;run(100);assert.equal(bottom, false);assert.equal(result.scrollTop, 0, "Cancel late native bottom retention");
+scan(true);const count = resets;scan(true);assert.equal(resets, count, "Repeated scans never keep resetting the result");
+result.scrollTop = 250;listeners.get("touchstart")({ type: "touchstart" });run(300);assert.equal(result.scrollTop, 250, "User scroll wins over bounded retries");
+location.pathname = "/";home.closest = () => result;scan(false);assert.equal(home.scrollTop, 400, "Do not consume the home transition while the outgoing result still renders");
+mounted = false;scan(false);mounted = true;home.closest = () => null;current = null;scan(false);
+assert.equal(home.scrollTop, 0, "Boss-to-home waits for the mounted home then resets its ancestors");
+home.scrollTop = 380;run(700);scan(false);assert.equal(home.scrollTop, 380, "Home resets only on the transition");
+location.pathname = "/explore-result";current = { kind: "step", result: {} };result.scrollTop = 270;scan(true);
+assert.equal(result.scrollTop, 270, "Ordinary result position is preserved");
+location.pathname = "/";home.scrollTop = 150;scan(false);assert.equal(home.scrollTop, 150, "Ordinary home navigation is preserved");
+console.log("Explore position: boss entry/summary/home, late bottom retention, delayed mount, one-shot behavior, user cancellation and ordinary navigation passed.");

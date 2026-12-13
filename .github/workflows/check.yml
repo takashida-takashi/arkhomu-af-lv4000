@@ -36,6 +36,8 @@ jobs:
           node tests/native-sort-stability.cjs
           node tests/explore-priority.cjs
           node tests/explore-favorites.cjs
+          node tests/explore-current.cjs
+          node tests/explore-position.cjs
           node tests/name-suggestions.cjs
           node tests/gacha-fill.cjs
           node tests/op-insights.cjs
