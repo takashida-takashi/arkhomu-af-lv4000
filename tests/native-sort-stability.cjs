@@ -15,10 +15,10 @@ const scope = { HTMLSelectElement: Select, nativeSortEditing: editing, restoredN
   modes: new Map([["inventory", { sortKey: "power" }]]), saveNativePreferences: () => saved++, requestScan: () => scans++,
   document: { dispatchEvent() { throw Error("Unchanged scans must not dispatch sort events"); } } };
 vm.createContext(scope);
-vm.runInContext(source.slice(source.indexOf("  function configureNativeSort("), source.indexOf("  function setGridPlan(")) +
+vm.runInContext(source.slice(source.indexOf("  function nativeSortSelect("), source.indexOf("  function setGridPlan(")) +
   source.slice(source.indexOf("  function finishNativeSortInteraction("), source.indexOf('  for (const name of ["pointerdown"')) +
   source.slice(source.indexOf("  function nativeSortChanged("), source.indexOf('  document.addEventListener("input", nativeSortChanged')) +
-  "globalThis.api = {configureNativeSort, nativeSortChanged, finishNativeSortInteraction};", scope);
+  "globalThis.api = {nativeSortSelect, configureNativeSort, nativeSortChanged, finishNativeSortInteraction};", scope);
 for (let i = 0; i < 20; i++) scope.api.configureNativeSort(select, "inventory", {});
 assert.equal(writes, 0, "Repeated scans must not assign the same select value");assert.equal(attributes, 0, "Repeated scans must not rewrite select attributes");
 editing.add(select);select.current = "stat_spd";const before = queries;
@@ -32,4 +32,19 @@ select.current = "ha4_rate_sum";editing.add(select);scope.api.nativeSortChanged(
 select.current = "power";scope.api.configureNativeSort(select, "inventory", {});assert.equal(select.value, "ha4_rate_sum");assert.equal(writes, 1, "Restore an actually changed extension sort once after commit");
 scope.api.configureNativeSort(select, "inventory", {});assert.equal(writes, 1);
 editing.add(select);scope.api.finishNativeSortInteraction(event("focusout"));assert.equal(editing.has(select), false);
+scope.nativeText = el => el?.textContent ?? "";
+const modern = { querySelector: key => key === 'select[aria-label="並び順"]' ? select : null };
+assert.equal(scope.api.nativeSortSelect(modern), select, "The current standalone native sort must be found without a label wrapper");
+const auto = { closest: () => ({ textContent: "自動セット" }) }, legacy = { closest: () => ({ textContent: "並び順" }) };
+assert.equal(scope.api.nativeSortSelect({ querySelector: () => null, querySelectorAll: () => [auto, legacy] }), legacy, "Legacy labels remain supported without using the auto-set dropdown");
+const host = { label: null, querySelectorAll() { return this.label ? [this.label] : []; }, querySelector() { return this.label; } };
+const standalone = new Select();standalone.parentElement = host;standalone.after = label => { host.label = label; };
+restored.set(standalone, "inventory");
+scope.node = () => ({ dataset: {}, append(input) { this.firstElementChild = input; } });
+scope.document.createElement = () => ({ addEventListener(type, action) { this[type] = action; } });
+scope.getTarget = () => 4500;
+scope.isMarketList = () => false;
+const state = { nativeForecast: true };scope.api.configureNativeSort(standalone, "inventory", state);
+assert.ok(host.label, "Forecast checkbox is inserted after a standalone select");assert.equal(host.label.firstElementChild.checked, true);
+host.label.firstElementChild.checked = false;host.label.firstElementChild.change();assert.equal(state.nativeForecast, false, "Standalone checkbox updates and saves the same native-sort preference");
 console.log("Native sort stability: no duplicate writes, no mutations during selection, input/change separation, committed-choice precedence, one-time restoration and blur release passed.");

@@ -119,7 +119,7 @@
     function setup(panel, store, power, source) {
       const refs = dependencies(panel.effect);
       const candidates = refs.find(ref => Array.isArray(ref._value) && (!source || ref._value === source) &&
-        /\.getSortedItems\(["']artifact-gacha["']\)/.test(String(ref.fn)) && typeof ref.dep?.trigger === "function");
+        /\.getSortedItems\(["']artifact-gacha["']\s*[,)]/.test(String(ref.fn)) && typeof ref.dep?.trigger === "function");
       if (!candidates) return;
       const classic = panel.type?.__name === "ArtifactGachaPanel";
       const cartItems = classic ? refs.find(ref => Array.isArray(ref._value) &&

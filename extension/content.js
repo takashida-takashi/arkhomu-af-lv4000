@@ -13,7 +13,7 @@
   const CLASSIC_GRID = ".virtual-item-grid";
   const CLASSIC_EQUIP = "[data-artifact-equip-inventory],[data-artifact-equip-slot]";
   const FLEX_GRID = ".fx-agrid";
-  const FLEX_FILTER = ".fx-alist-controls";
+  const FLEX_FILTER = ".fx-alist-controls,[data-ha4-list-scope]";
   const FLEX_LISTS = ".fx-artifact__list,.fx-aenh,.fx-adec,.fx-arr";
   const SCOPES = new Set(["inventory", "enhance", "decompose", "gacha", "reroll"]);
   const GACHA_INPUT = ".fx-agacha,[data-ha4-gacha-root],#agacha-auto-set";
@@ -505,7 +505,7 @@
         const virtual = !!grid.querySelector(".fx-agrid__rows--virtual");
         const control = inventory.querySelector(FLEX_FILTER) || inventory.querySelector(".fx-artifact__list-controls");
         const active = filterGroup(type, control || grid, control ? "inside" : "before", items, virtual,
-          control || grid, control?.querySelector("select"), grid);
+          control || grid, nativeSortSelect(control), grid);
         if (type === "decompose" && active) protectBulkSelection(inventory);
         for (const item of items) currentCards.set(item.card, item);
       }
@@ -513,7 +513,7 @@
       if (gacha && isDisplayed(gachaList)) {
         const control = gachaList.querySelector(FLEX_FILTER) || gachaList.querySelector(".fx-afilter-bar");
         filterGroup("gacha", control || grid, control ? "inside" : "before", items,
-          !!grid.querySelector(".fx-agrid__rows--virtual"), control || grid, control?.querySelector("select"), grid);
+          !!grid.querySelector(".fx-agrid__rows--virtual"), control || grid, nativeSortSelect(control), grid);
       }
     }
     for (const card of document.querySelectorAll(".fx-artifact__slot")) {
@@ -617,9 +617,8 @@
   }
 
   function placeClassicFilter(type, controls, anchor, items, virtual, grid) {
-    const sort = controls && Array.from(controls.querySelectorAll("select")).find(select =>
-      nativeText(select.closest("label")).startsWith("並び順"));
-    const sortRow = sort?.closest(".min-h-\\[36px\\]") ?? sort?.closest("label")?.parentElement;
+    const sort = nativeSortSelect(controls);
+    const sortRow = sort?.closest(".min-h-\\[36px\\]") ?? (sort?.closest("label") ?? sort)?.parentElement;
     const active = filterGroup(type, controls || anchor, controls ? "inside" : "before", items,
       virtual, sortRow || controls || anchor, sort, grid);
     if (controls) panels.get(controls).element.hidden = !sortRow &&
@@ -805,6 +804,11 @@
     });
   }
 
+  function nativeSortSelect(root) {
+    return root?.querySelector('select[aria-label="並び順"]') ?? [...(root?.querySelectorAll("select") ?? [])]
+      .find(select => nativeText(select.closest("label")).startsWith("並び順"));
+  }
+
   function configureNativeSort(select, type, state) {
     // Leave native mobile pickers untouched until selection commits or focus leaves.
     if (!select || nativeSortEditing.has(select)) return;
@@ -858,7 +862,8 @@
       document.dispatchEvent(new CustomEvent("hako-af:op-sort", { detail: JSON.stringify({ scope: type, key: starKey }) }));
       requestScan();
     }
-    const parent = select.closest("label")?.parentElement;
+    const anchor = select.closest("label") ?? select;
+    const parent = anchor.parentElement;
     if (!parent) return;
     for (const label of parent.querySelectorAll(':scope > [data-ha4="native-forecast"]')) {
       if (label.dataset.scope !== type) label.remove();
@@ -875,7 +880,7 @@
         requestScan();
       });
       label.append(input, "予測値順");
-      select.closest("label").after(label);
+      anchor.after(label);
     }
     const input = label.firstElementChild;
     label.hidden = !!starKey;
@@ -1260,7 +1265,7 @@
         sentStarSorts.delete(scope);
         document.dispatchEvent(new CustomEvent("hako-af:op-sort", { detail: JSON.stringify({ scope, key: null }) }));
       }
-      select.closest("label")?.parentElement?.querySelector(`[data-ha4="native-forecast"][data-scope="${scope}"]`)?.remove();
+      (select.closest("label") ?? select).parentElement?.querySelector(`[data-ha4="native-forecast"][data-scope="${scope}"]`)?.remove();
       delete select.dataset.ha4NativeSort;
       nativeChoices.delete(scope);
       restoredNativeSorts.delete(select);

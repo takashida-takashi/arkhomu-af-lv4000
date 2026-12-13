@@ -40,6 +40,7 @@ jobs:
           node tests/explore-position.cjs
           node tests/name-suggestions.cjs
           node tests/gacha-fill.cjs
+          node tests/gacha-native-binding.cjs
           node tests/op-insights.cjs
           node tests/stat-compensation.cjs
           node tests/enhance-potion.cjs
