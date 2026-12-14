@@ -67,6 +67,12 @@
     "fx-artifact-list-title": "inventory", "fx-aenh-title": "enhance", "fx-adec-title": "decompose", "fx-arr-title": "reroll"
   };
 
+  function nativeSortKey(store, scope) {
+    const key = store?.getSortKey?.(scope);
+    const trait = key === "trait" ? store.getArtifactTraitSortKey?.(scope) : null;
+    return trait ? "trait:" + trait : key;
+  }
+
   function elementRoots(vnode) {
     if (!vnode || typeof vnode !== "object") return [];
     const el = vnode.el ?? vnode.component?.subTree?.el;
@@ -841,6 +847,13 @@
         const sortKey = instance?.props?.sortScope ?? vnode.props?.sortScope;
         const sortScope = name === "ItemSortControls" && sortKey !== "trade-offer" && Object.hasOwn(sortScopes, sortKey)
           ? sortScopes[sortKey] : null;
+        if (name === "ArtifactSortSelect" && Object.hasOwn(sortScopes, sortKey)) {
+          if (el.dataset.ha4SortScope !== sortScopes[sortKey]) el.dataset.ha4SortScope = sortScopes[sortKey];
+        }
+        if (sortScope) {
+          const key = nativeSortKey(stores?.get("userItems"), sortKey);
+          if (typeof key === "string" && el.dataset.ha4SortKey !== key) el.dataset.ha4SortKey = key;
+        }
         if (scope === "trade" && sortKey === "trade-offer" && name === "ItemSortControls") {
           el.setAttribute("data-ha4-trade-controls", "");
           el.dispatchEvent(new CustomEvent("hako-af:list-ui", { bubbles: true, detail: '["controls","trade"]' }));

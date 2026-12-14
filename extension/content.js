@@ -806,10 +806,27 @@
 
   function nativeSortSelect(root) {
     return root?.querySelector('select[aria-label="並び順"]') ?? [...(root?.querySelectorAll("select") ?? [])]
-      .find(select => nativeText(select.closest("label")).startsWith("並び順"));
+      .find(select => nativeText(select.closest("label")).startsWith("並び順")) ??
+      (SCOPES.has(root?.dataset?.ha4ListScope) ? document.querySelector(`select[data-ha4-sort-scope="${root.dataset.ha4ListScope}"]`) : null);
   }
 
-  function configureNativeSort(select, type, state) {
+  function foldedSortButton(root) {
+    return [...(root?.querySelectorAll("button") ?? [])].find(button => /^並び(?:順|替え)・絞り込み$/.test(nativeText(button)));
+  }
+
+  function configureNativeSort(select, type, state, controls) {
+    const button = foldedSortButton(controls);
+    const folded = button && (!select || !controls.contains(select) || !isDisplayed(select)) ? button : null;
+    if (!folded) for (const label of controls?.querySelectorAll('[data-ha4-folded-forecast]') ?? []) label.remove();
+    if (folded) {
+      const key = controls.dataset.ha4SortKey;
+      if (typeof key === "string" && !extensionSort(nativeChoices.get(type)?.key)) {
+        const saved = nativeChoices.has(type) ? undefined : savedNativeChoices.get(type);
+        const choice = extensionSort(saved) ? saved : key;
+        nativeChoices.set(type, { key: choice, metric: nativeMetric(choice) });
+      }
+      configureNativeForecast(folded, type, state);
+    }
     // Leave native mobile pickers untouched until selection commits or focus leaves.
     if (!select || nativeSortEditing.has(select)) return;
     if (select.dataset.ha4NativeSort !== type) select.dataset.ha4NativeSort = type;
@@ -862,16 +879,20 @@
       document.dispatchEvent(new CustomEvent("hako-af:op-sort", { detail: JSON.stringify({ scope: type, key: starKey }) }));
       requestScan();
     }
-    const anchor = select.closest("label") ?? select;
+    configureNativeForecast(select.closest("label") ?? select, type, state);
+  }
+
+  function configureNativeForecast(anchor, type, state) {
     const parent = anchor.parentElement;
     if (!parent) return;
     for (const label of parent.querySelectorAll(':scope > [data-ha4="native-forecast"]')) {
       if (label.dataset.scope !== type) label.remove();
     }
-    let label = parent.querySelector(`[data-ha4="native-forecast"][data-scope="${type}"]`);
+    let label = parent.querySelector(`:scope > [data-ha4="native-forecast"][data-scope="${type}"]`);
     if (!label) {
       label = node("label", "native-forecast");
       label.dataset.scope = type;
+      if (anchor.tagName === "BUTTON") label.dataset.ha4FoldedForecast = "";
       const input = document.createElement("input");
       input.type = "checkbox";
       input.addEventListener("change", () => {
@@ -883,7 +904,7 @@
       anchor.after(label);
     }
     const input = label.firstElementChild;
-    label.hidden = !!starKey;
+    label.hidden = !!nativeChoices.get(type)?.key?.startsWith(OP_STAR);
     input.checked = state.nativeForecast === true;
     input.title = `Lv${getTarget()}予測値順に並べます` + (isMarketList(type) ? "（このページのみ）" : "");
   }
@@ -1088,7 +1109,7 @@
     const { element, state } = panel;
     if (position === "before" && anchor.previousElementSibling !== element) anchor.before(element);
     if (position === "inside" && element.parentElement !== holder) holder.append(element);
-    configureNativeSort(nativeSort, type, state);
+    configureNativeSort(nativeSort, type, state, anchor);
     const plan = listPlan(type, state);
     const { sort } = plan;
     const rule = viewRule(plan);
@@ -1269,6 +1290,10 @@
       delete select.dataset.ha4NativeSort;
       nativeChoices.delete(scope);
       restoredNativeSorts.delete(select);
+    }
+    for (const label of document.querySelectorAll('[data-ha4="native-forecast"]')) {
+      if (extras && !extras.enabled(isMarketList(label.dataset.scope) ? "market" : "inventory") ||
+          label.hasAttribute("data-ha4-folded-forecast") && foldedSortButton(label.parentElement) !== label.previousElementSibling) label.remove();
     }
     renderUI("通知・プリセット", () => extras?.refresh());
     for (const el of oldMarks) if (!decorated.has(el)) el.remove();
