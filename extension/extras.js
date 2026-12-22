@@ -326,7 +326,7 @@
 
     function updateSkillPresets() {
       for (const [root, panel] of skillPanels) {
-        if (skillRoots.get(root)?.key === panel.key && root.isConnected) continue;
+        if (skillRoots.has(root) && root.isConnected) continue;
         panel.bar.remove();
         skillPanels.delete(root);
       }
@@ -354,6 +354,9 @@
           panel = { key, bar, picker, status, remove };
           skillPanels.set(root, panel);
           picker.addEventListener("change", () => {
+            document.dispatchEvent(new Event("hako-af:read-list"));
+            if (skillRoots.get(root)?.key !== panel.key) { requestScan();return; }
+            const key = panel.key;
             selectedSkillPresets.set(key, picker.value);
             requestScan();
           });
@@ -363,6 +366,9 @@
               name.focus();
               return;
             }
+            document.dispatchEvent(new Event("hako-af:read-list"));
+            const { key, monsterId } = skillRoots.get(root) ?? {};
+            if (!key || !root.isConnected) return;
             const current = get(key) ?? [];
             const generated = current.find(item => item.label === label)?.trainingRouteId;
             if (generated) {
@@ -376,6 +382,9 @@
             requestScan();
           });
           remove.addEventListener("click", () => {
+            document.dispatchEvent(new Event("hako-af:read-list"));
+            if (skillRoots.get(root)?.key !== panel.key) { requestScan();return; }
+            const { key, monsterId } = skillRoots.get(root);
             if (!picker.value) return;
             const current = get(key) ?? [];
             const generated = current.find(item => item.label === picker.value)?.trainingRouteId;
@@ -388,6 +397,7 @@
             requestScan();
           });
         }
+        panel.key = key;
         const chosen = presets.find(item => item.label === selectedSkillPresets.get(key));
         const labels = JSON.stringify(presets.map(item => item.label));
         if (panel.labels !== labels) {

@@ -57,7 +57,16 @@
     ["hidden_guild_dungeon_loot_defeat_1000","ダンジョンの養分","#a3a3a3","race_world_guild","ギルドダンジョンで負けて品を盗まれた回数 N 回で解放"],
     ["hidden_former_king","元国王","#9c9284","race_world_guild","国王の任期を終えると解放"],
     ["hidden_slot_net_loss_2_5b","ギャンブルやめて😭","#facc15","money","スロットの収支の累計が −2,500,000,000 G に届くと解放"],
-    ["hidden_slot_net_loss_10b","終わった人","#ef4444","money","スロットの収支の累計が −10,000,000,000 G に届くと解放"]
+    ["hidden_slot_net_loss_10b","終わった人","#ef4444","money","スロットの収支の累計が −10,000,000,000 G に届くと解放"],
+    ["abyss_hell_ice_castle","死者の女王を退けし者","#bae6fd","explore","深淵ダンジョン「死者の氷城」の地獄のボスを倒すと解放"],
+    ["abyss_hell_foundry","創造機を止めし者","#fde047","explore","深淵ダンジョン「帝国の工廠」の地獄のボスを倒すと解放"],
+    ["abyss_hell_sessho_field","白面の九尾を祓いし者","#fef3c7","explore","深淵ダンジョン「殺生石の野」の地獄のボスを倒すと解放"],
+    ["abyss_hell_giant_tomb","天を担う巨人を越えし者","#e7d3b0","explore","深淵ダンジョン「巨人の石墓」の地獄のボスを倒すと解放"],
+    ["abyss_hell_god_garden","神の獣を鎮めし者","#fef9c3","explore","深淵ダンジョン「神の庭」の地獄のボスを倒すと解放"],
+    ["abyss_hell_origin_swamp","命の源から還りし者","#a8a29e","explore","深淵ダンジョン「始まりの沼」の地獄のボスを倒すと解放"],
+    ["abyss_hell_sun_tomb","昼夜の龍を眠らせし者","#fdba74","explore","深淵ダンジョン「太陽の墓」の地獄のボスを倒すと解放"],
+    ["slot_king_hit_30000","黄金郷の王","#facc15","money","スロットのホムンクルス王で一撃 30,000 枚で解放"],
+    ["slot_king_true_ending","仮面の王の盟友","#facc15","money","スロットのホムンクルス王で真エンディングを迎えると解放"]
   ].map(([id, label, color, theme, conditionText]) => ({
     id, label, color, theme, conditionText,
     category: "hidden", condition: { type: "achievement" }, hidden: true, unlocked: false

@@ -1,0 +1,77 @@
+name: Native compatibility and browser checks
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'extension/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'package*.json'
+      - '.github/workflows/native-compat.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'extension/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'package*.json'
+      - '.github/workflows/native-compat.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Identify the current public build
+        id: native
+        run: |
+          key=$(node scripts/check-native-compat.cjs --entry-key)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: .native-compat-cache
+          key: native-v1-${{ steps.native.outputs.key }}
+          restore-keys: native-v1-
+      - name: Check public UI contracts and hidden titles
+        run: npm run check:native -- --store .native-compat-cache
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-compatibility-report
+          path: native-compat-report.json
+          if-no-files-found: ignore
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Check classic and mobile UI using isolated fixtures
+        run: npm run test:browser -- ${{ matrix.engine }}

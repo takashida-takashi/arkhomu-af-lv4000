@@ -2,9 +2,16 @@
   "name": "arkhomu-extension-build",
   "private": true,
   "scripts": {
+    "test": "node scripts/check.cjs",
+    "test:browser": "node tests/browser/smoke.cjs",
+    "check:native": "node scripts/check-native-compat.cjs",
+    "build": "node scripts/build-userscripts.cjs",
     "local:install": "node scripts/install-local.cjs"
   },
   "devDependencies": {
+    "@vue/runtime-dom": "3.5.34",
+    "acorn": "8.19.0",
+    "playwright": "1.62.1",
     "terser": "5.51.4"
   }
 }

@@ -1,4 +1,6 @@
 /dist/
 /node_modules/
+/.native-compat-cache/
+/native-compat-report.json
 /docs/af-op-method.md
 /docs/ui-audit-2026-11-22.md

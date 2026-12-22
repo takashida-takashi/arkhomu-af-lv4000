@@ -291,17 +291,36 @@
     if (!script) return;
     const entry = new URL(script.src);
     if (entry.origin !== location.origin || !/^\/_nuxt\/[\w.-]+\.js$/.test(entry.pathname)) return;
-    const response = await fetch(entry, { cache: "force-cache", signal: AbortSignal.timeout(5000) });
-    if (!response.ok) return;
-    const source = await response.text();
+    const read = async (file, base = entry) => {
+      const url = new URL(file, base);
+      if (url.origin !== location.origin || !/^\/_nuxt\/[\w.-]+\.js$/.test(url.pathname) || url.search || url.hash) throw Error("Unexpected update module");
+      const response = await fetch(url, { cache: "force-cache", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(5000) });
+      if (!response.ok) throw Error("Update module unavailable");
+      return response.text();
+    };
+    const source = await read(entry);
     // The official entry contains the recent notes and total used by its update history screen.
-    const totals = [...source.matchAll(/\}\]\}\],\s*[\w$]+\s*=\s*([1-9]\d{0,6}),\s*[\w$]+\s*=\s*\["important","content","bugfix","balance","ui","other"\]/g)];
-    if (totals.length !== 1) return;
-    const [total] = totals;
-    const notes = source.slice(Math.max(0, total.index - 64_000), total.index);
-    const start = [...notes.matchAll(/\[\{date:"(\d{4}-\d{2}-\d{2}(?:-\d{1,3})?)",items:\[\{cat:"(?:important|content|bugfix|balance|ui|other)",text:/g)].at(-1);
-    if (!start) return;
-    const result = { build, date: start[1], count: Number(total[1]) };
+    const totals = [...source.matchAll(/\}\]\}\],\s*[\w$]+\s*=\s*([1-9]\d{0,6}),\s*[\w$]+\s*=\s*\[["'`]important["'`],["'`]content["'`],["'`]bugfix["'`],["'`]balance["'`],["'`]ui["'`],["'`]other["'`]\]/g)];
+    let date, count;
+    if (totals.length === 1) {
+      const [total] = totals, notes = source.slice(Math.max(0, total.index - 64_000), total.index);
+      date = [...notes.matchAll(/\[\{date:["'`](\d{4}-\d{2}-\d{2}(?:-\d{1,3})?)["'`],items:\[\{cat:["'`](?:important|content|bugfix|balance|ui|other)["'`],text:/g)].at(-1)?.[1];
+      count = Number(total[1]);
+    } else {
+      // New builds keep the full public history in the patch-notes page's lazy module.
+      const route = /name:["'`]flex-patch-notes["'`][^{}]{0,240}?\bimport\(["'`]([^"'`]+)["'`]/.exec(source);
+      if (!route) return;
+      const page = new URL(route[1], entry), panel = await read(page);
+      const lazy = /\{PATCH_NOTES(?::[$\w]+)?\}\s*=\s*await import\(["'`]([^"'`]+)["'`]/.exec(panel);
+      const total = /Math\.max\(0,([1-9]\d{0,6})-[$\w]+\.value\)/.exec(panel);
+      if (!lazy || !total) return;
+      const history = await read(lazy[1], page), dates = [...history.matchAll(/\{date:["'`](\d{4}-\d{2}-\d{2}(?:-\d{1,3})?)["'`],items:\[/g)];
+      count = Number(total[1]);
+      if (dates.length !== count || !/\bexport\s*\{[^}]*\bPATCH_NOTES\b/.test(history)) return;
+      date = dates[0]?.[1];
+    }
+    if (!date) return;
+    const result = { build, date, count };
     try { localStorage.setItem(gameUpdateCacheKey, JSON.stringify(result)); } catch { /* Caching is optional. */ }
     return result;
   }

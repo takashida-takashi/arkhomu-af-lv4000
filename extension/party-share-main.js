@@ -20,6 +20,10 @@
   let simulatorTraining;
 
   function nativeUrl(file, base = location.origin) {
+    if (file === "#entry") {
+      file = JSON.parse(document.querySelector('script[type="importmap"]')?.textContent ?? "{}").imports?.[file];
+      base = location.href;
+    }
     const url = new URL(file, base);
     if (url.origin !== location.origin || !/^\/_nuxt\/[\w-]+\.js$/.test(url.pathname) || url.search || url.hash) {
       throw new Error("Unexpected native module");
@@ -37,7 +41,7 @@
   }
 
   function importedBinding(source, local, base) {
-    for (const [, bindings, file] of source.matchAll(/\bimport\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
+    for (const [, bindings, file] of source.matchAll(/\bimport\s*\{([^}]*)\}\s*from\s*["'`]([^"'`]+)["'`]/g)) {
       for (const binding of bindings.split(",")) {
         const [exported, alias = exported] = binding.trim().split(/\s+as\s+/);
         if (alias === local) return { url: nativeUrl(file, base), exported };
@@ -65,7 +69,7 @@
       .find(node => /^\/_nuxt\/[\w-]+\.js$/.test(new URL(node.src).pathname));
     const entry = nativeUrl(script?.src);
     const routes = await nativeSource(entry);
-    const route = /name:\s*["']flex-party["'][^{}]{0,240}?\bimport\(\s*["']([^"']+)["']/.exec(routes);
+    const route = /name:\s*["'`]flex-party["'`][^{}]{0,240}?\bimport\(\s*["'`]([^"'`]+)["'`]/.exec(routes);
     const page = nativeUrl(route?.[1], entry);
     const component = await nativeSource(page);
     const controller = importedBinding(component, destructuredFrom(component, "currentPartyKey"), page);
@@ -83,9 +87,9 @@
   async function readTrainingFactory() {
     const script = [...document.querySelectorAll('script[type="module"][src]')].find(node => /^\/_nuxt\/[\w-]+\.js$/.test(new URL(node.src).pathname));
     const entry = nativeUrl(script?.src), source = await nativeSource(entry);
-    const route = /name:\s*["']monsters["'][^{}]{0,240}?\bimport\(\s*["']([^"']+)["']/.exec(source);
+    const route = /name:\s*["'`]monsters["'`][^{}]{0,240}?\bimport\(\s*["'`]([^"'`]+)["'`]/.exec(source);
     const page = nativeUrl(route?.[1], entry), pageSource = await nativeSource(page);
-    const lazy = /\bimport\(\s*["']([^"']+)["']/.exec(pageSource);
+    const lazy = /\bimport\(\s*["'`]([^"'`]+)["'`]/.exec(pageSource);
     const detail = nativeUrl(lazy?.[1], page), detailSource = await nativeSource(detail);
     const controller = importedBinding(detailSource, destructuredFrom(detailSource, "effectiveTrainingBonus"), detail);
     const controllerSource = await nativeSource(controller.url);
@@ -98,11 +102,11 @@
       .find(node => /^\/_nuxt\/[\w-]+\.js$/.test(new URL(node.src).pathname));
     const entry = nativeUrl(script?.src);
     const routes = await nativeSource(entry);
-    const route = /name:\s*["']skill-level-notice["'][^{}]{0,240}?\bimport\(\s*["']([^"']+)["']/.exec(routes);
+    const route = /name:\s*["'`]skill-level-notice["'`][^{}]{0,240}?\bimport\(\s*["'`]([^"'`]+)["'`]/.exec(routes);
     const page = nativeUrl(route?.[1], entry);
     const component = await nativeSource(page);
     // The classic page wraps the same view as mobile. Follow its named imports only.
-    const children = [...component.matchAll(/\bimport\s*\{[^}]+\}\s*from\s*["']([^"']+)["']/g)]
+    const children = [...component.matchAll(/\bimport\s*\{[^}]+\}\s*from\s*["'`]([^"'`]+)["'`]/g)]
       .map(match => nativeUrl(match[1], page)).filter(url => url !== entry);
     const candidates = [{ url: page, source: component }, ...[...new Set(children)].reverse().slice(0, 6).map(url => ({ url }))];
     for (const candidate of candidates) {
@@ -190,7 +194,9 @@
     const root = tree?.el?.nodeType === 1 ? tree.el : Array.isArray(tree?.children) ?
       tree.children.find(child => child?.el?.nodeType === 1)?.el : null;
     if (!root?.isConnected) return;
-    const anchor = name === "MonsterDetailPanel" ? (props.hideHeader ? root : root.firstElementChild ?? root) :
+    const header = (Array.isArray(tree.children) ? tree.children.find(child => child?.el?.nodeType === 1)?.el : null) ??
+      [...(root.children ?? [root.firstElementChild])].find(child => child?.nodeType === 1 && !child.hasAttribute("data-ha4"));
+    const anchor = name === "MonsterDetailPanel" ? (props.hideHeader ? root : header ?? root) :
       root.querySelector(".fx-mdetail__head") ?? root;
     const previous = detailAnchors.get(vnode.component);
     if (previous && previous !== anchor) clearMember(previous);

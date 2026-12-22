@@ -18,11 +18,26 @@ Node.js 22で、リポジトリのルートから実行します。
 
 ```sh
 npm ci --ignore-scripts
-node scripts/build-userscripts.cjs
+npm test
+npm run build
 node --check dist/arkhomu-af-lv4000.user.js
 ```
 
-プルリクエストではGitHub Actionsがソースの構文と配布ファイルの生成を確認します。PRにはソースの変更を含めてください。配布ページの文章は `index.html` で編集できます。
+`npm test` は構文と `tests/` 直下の全テストを実行します。テストの追加をCIの手動リストへ転記する必要はありません。
+
+`Native compatibility and browser checks` は毎日・関連ファイルの変更時・手動実行で、本体の公開コードとの接続箇所、隠し称号の追加・削除・改名、公式更新番号の読み取りを確認します。本体コードは解析だけを行い、実行しません。ハッシュ付きの公開コードはキャッシュし、同じファイルを繰り返し取得しません。アカウント情報・ログイン・ゲーム操作は不要です。
+
+ブラウザーテストは独立したダミー画面で、Chromium・Firefox・WebKitそれぞれの新旧UI、モード切り替え直後のプリセット保存、共有・コピーを確認します。スマホ相当の表示を含みますが、実機SafariやAndroidでの確認とは区別します。
+
+```sh
+npx playwright install --with-deps chromium firefox webkit
+npm run test:browser -- chromium
+npm run test:browser -- firefox
+npm run test:browser -- webkit
+npm run check:native
+```
+
+プルリクエストではGitHub Actionsがソースの構文と配布ファイルの生成も確認します。PRにはソースの変更を含めてください。配布ページの文章は `index.html` で編集できます。
 
 ## 配布の流れ
 
