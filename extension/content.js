@@ -15,7 +15,8 @@
   const FLEX_GRID = ".fx-agrid";
   const FLEX_FILTER = ".fx-alist-controls,[data-ha4-list-scope]";
   const FLEX_LISTS = ".fx-artifact__list,.fx-aenh,.fx-adec,.fx-arr";
-  const SCOPES = new Set(["inventory", "enhance", "decompose", "gacha", "reroll"]);
+  const PICKERS = new Set(["auction-sell", "storage-deposit", "storage-withdraw"]);
+  const SCOPES = new Set(["inventory", "enhance", "decompose", "gacha", "reroll", ...PICKERS]);
   const GACHA_INPUT = ".fx-agacha,[data-ha4-gacha-root],#agacha-auto-set";
   const gachaSetKey = "hakoAf4000:gacha-use-sets";
   const TRADE_ROOTS = '#fx-trade-artifact-controls,.fx-trade,[data-ha4-trade-controls],.fx-agrid,.virtual-item-grid';
@@ -28,6 +29,38 @@
   const AUCTION_CARD = 'div[role="button"][tabindex="0"].min-h-11.border-b';
   const AUCTION_CLOCK = `${AUCTION_LIST} > ${AUCTION_CARD} > .min-w-0 > .flex-wrap > span:first-child`;
   const isMarketList = type => type === "market" || type === "auction";
+  const featureForList = type => isMarketList(type) || type === "auction-sell" || type === "trade" ? "market" : "inventory";
+  let fixedViewport;
+  function guardFixedCanvas() {
+    const canvas = document.querySelector("#__nuxt main > .fixed-layout-container");
+    const container = canvas?.parentElement;
+    const main = container && getComputedStyle(container).overflowY === "hidden" ? container : null;
+    if (fixedViewport && fixedViewport !== main) {
+      fixedViewport.removeAttribute("data-ha4-fixed-viewport");
+      fixedViewport.removeAttribute("data-ha4-fit-canvas");
+      fixedViewport.style.removeProperty("--ha4-layout-scale");
+      fixedViewport = null;
+    }
+    if (!main) return;
+    fixedViewport = main;
+    if (!main.hasAttribute("data-ha4-fixed-viewport")) main.setAttribute("data-ha4-fixed-viewport", "");
+    // Focus and native dialogs can scroll an overflow:hidden flex canvas even though the wheel cannot restore it.
+    if (main.scrollTop) main.scrollTop = 0;
+    if (main.scrollLeft) main.scrollLeft = 0;
+    const chip = main.parentElement.querySelector(':scope > [data-ha4="daily-balance"]');
+    const nativeScale = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--layout-scale"));
+    const scale = chip && !document.documentElement.classList.contains("layout-unscaled") && canvas.clientHeight && canvas.clientWidth && nativeScale > 0
+      ? Math.min(nativeScale, main.clientHeight / canvas.clientHeight, main.clientWidth / canvas.clientWidth) : null;
+    const value = scale > 0 ? String(scale) : "";
+    main.toggleAttribute("data-ha4-fit-canvas", !!value);
+    if (main.style.getPropertyValue("--ha4-layout-scale") !== value) {
+      if (value) main.style.setProperty("--ha4-layout-scale", value);
+      else main.style.removeProperty("--ha4-layout-scale");
+    }
+  }
+  document.addEventListener("scroll", event => {
+    if (event.target === fixedViewport) guardFixedCanvas();
+  }, true);
   const SUM_LABEL = "AF変換率＋ドロップ率合計";
   const sectionColors = ["#62e4ff", "#ff8c9e", "#a3f16d", "#d8a0ff", "#ffce70", "#68f2ca",
     "#ff9d62", "#aeb9ff", "#ef94d7", "#d9ed74", "#8bd7a0", "#99c5ff"];
@@ -662,7 +695,7 @@
       }
     }
     for (const { el, kind, scope } of visibleUI) {
-      if (kind !== "controls" || usedControls.has(el)) continue;
+      if (kind !== "controls" || PICKERS.has(scope) || usedControls.has(el)) continue;
       const active = placeClassicFilter(scope, el, el, [], false);
       const scopePanel = visibleUI.find(entry => entry.kind === "panel" && entry.scope === scope && entry.el.contains(el))?.el;
       if (scope === "decompose" && active && scopePanel) protectBulkSelection(scopePanel);
@@ -671,6 +704,21 @@
       const p = card.querySelector(".artifact-card-power");
       const name = card.querySelector(".artifact-name");
       if (p && name) renderListValue(listRecord(card, name, p, "overlay"));
+    }
+  }
+
+  function ownedPickers() {
+    for (const { el: root, kind, scope } of classicUI) {
+      if (kind !== "picker" || !PICKERS.has(scope) || !isDisplayed(root) || extras && !extras.enabled(featureForList(scope))) continue;
+      const controls = classicUI.find(entry => entry.kind === "controls" && entry.scope === scope && root.contains(entry.el))?.el;
+      if (!controls) continue;
+      const items = [...root.querySelectorAll("[data-ha4-picker-card]")].map(card => {
+        const flex = card.matches(".fx-agrid__cell");
+        const name = card.querySelector(flex ? ".fx-item-cell__name" : ".artifact-name");
+        return name && listRecord(card, name, flex ? card.querySelector(".fx-agrid__power") : classicPower(card), flex ? "inline" : "trade");
+      }).filter(Boolean);
+      for (const item of items) renderListValue(item);
+      placeClassicFilter(scope, controls, root, items, false, root);
     }
   }
 
@@ -771,6 +819,10 @@
       const saved = extrasApi?.get(nativePreferencesPrefix + type);
       if (typeof saved?.forecast === "boolean") state.nativeForecast = saved.forecast;
       if (typeof saved?.key === "string" && saved.key.length <= 200) savedNativeChoices.set(type, saved.key);
+      if (PICKERS.has(type)) {
+        const filter = extrasApi?.get("hakoAf4000:artifact-filter:" + type);
+        if (Array.isArray(filter?.root?.children)) Object.assign(state, filter);
+      }
     }
     if (type === "decompose") state.kept ??= new Set();
     modes.set(type, state);
@@ -780,6 +832,10 @@
         extrasApi?.save("hakoAf4000:explore-filter", { root, useForecast, showUnknown, sortKey, sortDirection, autoFavorite });
       }
       if (type === "gacha") setGridPlan(type, listPlan(type, state));
+      if (PICKERS.has(type)) {
+        const { root, useForecast, showUnknown, sortKey, sortDirection, view } = state;
+        extrasApi?.save("hakoAf4000:artifact-filter:" + type, { root, useForecast, showUnknown, sortKey, sortDirection, view });
+      }
       requestScan();
     };
     return { ...globalThis.hakoAfFilterPopup(state, onChange, globalThis.hakoAfPresetStorage, type === "inventory"), state, type };
@@ -906,7 +962,7 @@
     const input = label.firstElementChild;
     label.hidden = !!nativeChoices.get(type)?.key?.startsWith(OP_STAR);
     input.checked = state.nativeForecast === true;
-    input.title = `Lv${getTarget()}予測値順に並べます` + (isMarketList(type) ? "（このページのみ）" : "");
+    input.title = `Lv${getTarget()}予測値順に並べます` + (isMarketList(type) || type === "storage-withdraw" ? "（このページのみ）" : "");
   }
 
   function setGridPlan(type, plan, section = -1) {
@@ -1168,7 +1224,7 @@
       if (after.nextElementSibling !== panel.sectionBar) after.after(panel.sectionBar);
     }
     const total = report?.total ?? items.length;
-    const scope = gridData ? "読み込み済みの一覧" : virtual ? "読み込み済みの表示範囲" : "このページ";
+    const scope = gridData?.partial ? "このページ（保管庫から取得済みのAF）" : gridData ? "読み込み済みの一覧" : virtual ? "読み込み済みの表示範囲" : "このページ";
     const unknownStatus = unknown ? ` · 判定できないAF ${unknown}件（${plan.showUnknown && !discard && !checked ? "表示中" : "非表示"}）` : "";
     const protectedStatus = protectedCount ? ` · 分解できないAF ${protectedCount}件` : "";
     const keptStatus = keptCount ? ` · 残すチェック ${keptCount}件` : "";
@@ -1260,19 +1316,20 @@
       });
     } else {
       for (const type of SCOPES) {
-        if (sentPlans.has(type)) setGridPlan(type, { enabled: false });
+        if (featureForList(type) === "inventory" && sentPlans.has(type)) setGridPlan(type, { enabled: false });
       }
     }
     if (!extras || extras.enabled("market")) {
       renderUI("フリマ", market);
       renderUI("オークション", auction);
       renderUI("取引", trade);
-    } else if (sentPlans.has("trade")) {
-      setGridPlan("trade", { enabled: false });
+    } else {
+      for (const type of ["trade", "auction-sell"]) if (sentPlans.has(type)) setGridPlan(type, { enabled: false });
     }
+    renderUI("出品・保管庫", ownedPickers);
     for (const select of document.querySelectorAll("select[data-ha4-native-sort]")) {
       const scope = select.dataset.ha4NativeSort;
-      if (!extras || extras.enabled(isMarketList(scope) ? "market" : "inventory")) continue;
+      if (!extras || extras.enabled(featureForList(scope))) continue;
       if (nativeSortEditing.has(select)) continue;
       const option = select.querySelector(`option[value="${NATIVE_SUM}"]`);
       const selected = select.value;
@@ -1292,10 +1349,11 @@
       restoredNativeSorts.delete(select);
     }
     for (const label of document.querySelectorAll('[data-ha4="native-forecast"]')) {
-      if (extras && !extras.enabled(isMarketList(label.dataset.scope) ? "market" : "inventory") ||
+      if (extras && !extras.enabled(featureForList(label.dataset.scope)) ||
           label.hasAttribute("data-ha4-folded-forecast") && foldedSortButton(label.parentElement) !== label.previousElementSibling) label.remove();
     }
     renderUI("通知・プリセット", () => extras?.refresh());
+    renderUI("固定画面の表示位置", guardFixedCanvas);
     for (const el of oldMarks) if (!decorated.has(el)) el.remove();
     for (const el of oldFiltered) if (!filtered.has(el)) delete el.dataset.ha4Filtered;
     for (const el of oldBulkButtons) if (!protectedBulkButtons.has(el)) delete el.dataset.ha4BulkBlocked;

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict"), fs = require("node:fs"), path = re
 const scope = {};
 vm.createContext(scope);
 const source = fs.readFileSync(path.join(__dirname, "../extension/guild-dungeon-main.js"), "utf8");
-vm.runInContext(source.replace("globalThis.hakoAfGuildDungeonMain = { startScan };",
+vm.runInContext(source.replace("globalThis.hakoAfGuildDungeonMain = { startScan, readResult, roadLosses };",
   "globalThis.api = { nativeOrder, rowData };"), scope);
 const make = id => ({ id, guildId: id, is_guild: true, name: id });
 const [a,b,c,d] = ["A","B","C","D"].map(make);
@@ -58,7 +58,7 @@ console.log("National fee order: current-day fees, free admission, country-only 
     $fetch: (url, options) => { requests.push({ url, options }); return responses.shift(); } };
   vm.createContext(observed);
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../extension/market-snapshot.js"), "utf8"), observed);
-  vm.runInContext(source.replace("globalThis.hakoAfGuildDungeonMain = { startScan };", "globalThis.api = { nativeOrder };"), observed);
+  vm.runInContext(source.replace("globalThis.hakoAfGuildDungeonMain = { startScan, readResult, roadLosses };", "globalThis.api = { nativeOrder };"), observed);
   const rawRow = (id, slot = 1) => ({ guild_id: id, slot, published: {} });
   const read = mode => observed.api.nativeOrder(flex, groups, deps, {
     querySelectorAll: () => [{ value: mode, closest: () => null }]

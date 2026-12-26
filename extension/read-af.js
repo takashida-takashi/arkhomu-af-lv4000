@@ -16,7 +16,7 @@
   document.addEventListener("hako-af:op-sort", event => {
     try {
       const { scope, key } = JSON.parse(event.detail);
-      if (!["inventory", "enhance", "decompose", "gacha", "reroll", "trade", "market", "auction"].includes(scope) ||
+      if (!["inventory", "enhance", "decompose", "gacha", "reroll", "trade", "market", "auction", "auction-sell", "storage-deposit", "storage-withdraw"].includes(scope) ||
           key != null && (typeof key !== "string" || !key.startsWith(OP_STAR) || key.length > 100)) return;
       if ((starSorts.get(scope) ?? null) === key) return;
       if (key == null) starSorts.delete(scope);else starSorts.set(scope, key);
@@ -60,7 +60,10 @@
   };
   const tradeDialogs = new Set(["TradeOfferModal", "ProfileTradeOfferModal", "FlexTradeOfferDialog"]);
   const sortScopes = { "artifact-equip": "inventory", "artifact-enhance": "enhance", "artifact-decompose": "decompose",
-    "artifact-gacha": "gacha", "artifact-reroll": "reroll", "trade-offer": "trade" };
+    "artifact-gacha": "gacha", "artifact-reroll": "reroll", "trade-offer": "trade",
+    "market-auction-create": "auction-sell", "artifact-storage-deposit": "storage-deposit", "artifact-storage-withdraw": "storage-withdraw" };
+  const pickerOwners = new Set(["MarketArtifactAuction", "FlexMarketAuctionCreate", "ArtifactStorageModal", "FlexArtifactStorageDialog"]);
+  const pickerBindings = new WeakMap();
   const marketRow = ".overflow-y-auto.custom-scrollbar > div";
   const auctionRow = 'div[role="button"][tabindex="0"].min-h-11.border-b';
   const flexLabels = {
@@ -299,7 +302,7 @@
         const row = el.closest(auctionRow);
         if (row?.parentElement === auctionList) return row;
       }
-      return el.closest(".virtual-item-grid [data-index] > .select-none");
+      return el.closest(".virtual-item-grid [data-index] > .select-none,[data-ha4-picker-card]");
     }
     const row = marketList && el.closest(marketRow);
     return row?.parentElement === marketList ? row : null;
@@ -348,6 +351,94 @@
       return project(native.get.call(this));
     } });
     return true;
+  }
+
+  function readPicker(instance, store) {
+    const nodes = [], queue = [instance.subTree], visited = new WeakSet();
+    while (queue.length) {
+      const node = queue.pop();
+      if (!node || typeof node !== "object" || visited.has(node)) continue;
+      visited.add(node);
+      const child = node.component, name = child?.type?.__name ?? node.type?.__name;
+      if (pickerOwners.has(name)) continue;
+      nodes.push(node);
+      if (child?.subTree) queue.push(child.subTree);
+      else if (Array.isArray(node.children)) queue.push(...node.children);
+    }
+    const toolbar = nodes.find(node => ["ItemSortControls", "FlexArtifactListControls"].includes(node.component?.type?.__name) &&
+      /^(market-auction-create|artifact-storage-(deposit|withdraw))$/.test(node.component.props.sortScope));
+    const controlRoots = toolbar ? elementRoots(toolbar.component.subTree) : [];
+    const controls = controlRoots.find(el => el.matches(".fx-alist-controls")) ?? controlRoots[0];
+    if (controls?.nodeType !== 1 || !controls.isConnected || !controls.getClientRects().length) return;
+    const scope = sortScopes[toolbar.component.props.sortScope];
+    const root = controls.closest(".fx-stor,.fx-auction-create,.modal-content");
+    if (!root) return;
+    let state = pickerBindings.get(instance);
+    if (!state) {
+      state = { scope, bindings: new Map() };
+      pickerBindings.set(instance, state);
+    }
+    if (state.scope !== scope) {
+      state.scope = scope;
+      for (const { ref } of state.bindings.values()) ref.dep.trigger();
+    }
+    if (root.dataset.ha4Picker !== scope) root.dataset.ha4Picker = scope;
+    const grid = nodes.find(node => node.component?.type?.__name === "FlexArtifactGrid" && root.contains(node.el));
+    const refs = [], pending = [], seen = new Set();
+    // Slot expressions are tracked by the modal that renders them, rather than by the page owning the slot.
+    for (let owner = toolbar.component; owner && owner !== instance.parent; owner = owner.parent) pending.push(...dependencies(owner.effect));
+    for (let index = 0; index < pending.length && seen.size < 400; index++) {
+      const ref = pending[index];
+      if (seen.has(ref)) continue;
+      seen.add(ref);refs.push(ref);pending.push(...dependencies(ref));
+    }
+    let binding = state.bindings.get(scope);
+    if (!binding) {
+      const ref = scope === "auction-sell" ? instance.props?.auction?.eligibleArtifacts ?? refs.find(ref =>
+        /getSortedItems/.test(String(ref.fn)) && /isArtifactKept/.test(String(ref.fn))) :
+        scope === "storage-deposit" ? refs.find(ref => String(ref.fn).includes("artifact-storage-deposit")) :
+        grid ? refs.find(ref => Array.isArray(ref._value) && ref._value === grid.component.props.items) :
+          refs.find(ref => Array.isArray(ref._value) && /\.slice\(/.test(String(ref.fn)));
+      // Only replace a derived, readonly view; never the inventory or the server response ref.
+      if (ref?.fn && !ref.setter && typeof ref.dep?.trigger === "function") {
+        const next = { ref, cache: null, power: grid?.component.props.power };
+        if (readThrough(ref, source => {
+          const plan = planFor(scope);
+          if (state.scope !== scope || !plan || !Array.isArray(source)) {
+            if (next.cache) document.dispatchEvent(new Event("hako-af:grid-rendered"));
+            next.cache = null;return source;
+          }
+          const favorites = favoriteSignature(source, plan.root), cache = next.cache;
+          if (!cache || cache.source !== source || cache.plan !== plan || cache.revision !== planRevision || cache.favorites !== favorites) {
+            const power = next.power ?? (powerConfig ? item => cachedPower(item._artifact) : null);
+            next.cache = { source, plan, revision: planRevision, favorites, result: rawProjection(source, plan, power) };
+            document.dispatchEvent(new Event("hako-af:grid-rendered"));
+          }
+          return next.cache.result.items;
+        })) { binding = next;state.bindings.set(scope, next);ref.dep.trigger(); }
+      }
+    }
+    if (planFor(scope)) configFromCache();
+    const key = toolbar.component.props.storageOrder ?? nativeSortKey(store, toolbar.component.props.sortScope);
+    if (typeof key === "string" && controls.dataset.ha4SortKey !== key) controls.dataset.ha4SortKey = key;
+    if (controls.dataset.ha4ListScope !== scope) controls.dataset.ha4ListScope = scope;
+    controls.dispatchEvent(new CustomEvent("hako-af:list-ui", { bubbles: true, detail: JSON.stringify(["controls", scope]) }));
+    const cache = binding?.cache;
+    if (binding && planFor(scope) && (!cache || cache.plan !== planFor(scope) || cache.revision !== planRevision)) {
+      binding.ref.dep.trigger();instance.proxy?.$forceUpdate();
+    }
+    root.toggleAttribute("data-ha4-picker-bound", !!binding);
+    const result = cache?.plan === planFor(scope) && cache?.revision === planRevision ? cache.result : null;
+    const report = result && { total: result.total, matched: result.matched, unknown: result.unknown,
+      protectedCount: result.protectedCount, keptCount: result.keptCount, metrics: result.metrics };
+    if (binding) root.dispatchEvent(new CustomEvent("hako-af:grid", { bubbles: true, detail: JSON.stringify({ scope,
+      partial: scope === "storage-withdraw", report }) }));
+    root.dispatchEvent(new CustomEvent("hako-af:list-ui", { bubbles: true, detail: JSON.stringify(["picker", scope]) }));
+    for (const node of nodes) if (["ItemCell", "FlexItemCell"].includes(node.component?.type?.__name)) {
+      const el = node.el;
+      const card = el?.nodeType === 1 && (el.closest(".fx-agrid__cell") ?? (el.parentElement?.matches(".relative") ? el.parentElement : el));
+      if (card && root.contains(card) && node.component.props.item?._artifact && !card.hasAttribute("data-ha4-picker-card")) card.setAttribute("data-ha4-picker-card", "");
+    }
   }
 
   const gachaSets = globalThis.hakoAfGachaSets?.start({
@@ -702,6 +793,7 @@
       const titleModal = profileTitles && (titleModals.has(name) ? instance : parentTitleModal);
       if (titleModal && instance) readProfileTitles(titleModal, instance);
       const el = vnode.el ?? instance?.subTree?.el;
+      if (pickerOwners.has(name)) readPicker(instance, stores?.get("userItems"));
       monsterBoxes?.read(name, instance, vnode, el, stores);
       readGuildDungeon?.(name, instance, vnode, el);
       readDungeonRewards?.(name, instance, vnode, el);
@@ -817,6 +909,7 @@
           const view = drops && exploreView(instance, toolbar, name);
           const summary = el.querySelector(".fx-summary__totals,.result-summary-totals") ?? el.querySelector(".rs-banner")?.parentElement;
           if (!foundAnalysis && summary) {
+            guildDungeon?.readResult(summary, props?.result ?? stores?.get("exploreResult")?.current?.result);
             extras?.prioritizeExploreResource(el, props);
             const kind = props?.kind ?? stores?.get("exploreResult")?.current?.kind;
             const hasDrops = kind === "step" && !!toolbar;
@@ -858,11 +951,11 @@
         const sortKey = instance?.props?.sortScope ?? vnode.props?.sortScope;
         const sortScope = name === "ItemSortControls" && sortKey !== "trade-offer" && Object.hasOwn(sortScopes, sortKey)
           ? sortScopes[sortKey] : null;
-        if (name === "ArtifactSortSelect" && Object.hasOwn(sortScopes, sortKey)) {
+        if (["ArtifactSortSelect", "FlexArtifactSortSelect"].includes(name) && Object.hasOwn(sortScopes, sortKey)) {
           if (el.dataset.ha4SortScope !== sortScopes[sortKey]) el.dataset.ha4SortScope = sortScopes[sortKey];
         }
         if (sortScope) {
-          const key = nativeSortKey(stores?.get("userItems"), sortKey);
+          const key = props.storageOrder ?? nativeSortKey(stores?.get("userItems"), sortKey);
           if (typeof key === "string" && el.dataset.ha4SortKey !== key) el.dataset.ha4SortKey = key;
         }
         if (scope === "trade" && sortKey === "trade-offer" && name === "ItemSortControls") {
@@ -941,10 +1034,11 @@
           ? el : listCard(el, name, marketList, auctionList);
         if (card && !cards.has(card)) {
           const item = instance?.props?.item ?? vnode.props?.item;
-          const sortScope = scope ?? (auctionList ? "auction" : marketList ? "market" : null);
+          const pickerScope = card.closest("[data-ha4-picker]")?.dataset.ha4Picker;
+          const sortScope = pickerScope ?? scope ?? (auctionList ? "auction" : marketList ? "market" : null);
           const data = snapshot(item?._artifact, scope === "decompose" ? decomposeState : null, item?.id, starSorts.get(sortScope));
           if (data) {
-            if (card.parentElement === auctionList || scope === "trade") data.power = cachedPower(item._artifact);
+            if (card.parentElement === auctionList || scope === "trade" || pickerScope) data.power = cachedPower(item._artifact);
             cards.add(card);
             card.dispatchEvent(new CustomEvent("hako-af:list-item", { bubbles: true, detail: JSON.stringify(data) }));
           }
@@ -1044,6 +1138,9 @@
       visited.add(vnode);
       const instance = vnode.component;
       const state = methods.get(instance);
+      const picker = pickerBindings.get(instance);
+      const binding = picker?.bindings.get(scope);
+      if (binding) { binding.ref.dep.trigger();instance.proxy?.$forceUpdate(); }
       if (scope === "gacha") gachaSets?.invalidate(instance);
       if (state?.scope === scope) {
         if (!state.pager) state.reset ||= !!reset;

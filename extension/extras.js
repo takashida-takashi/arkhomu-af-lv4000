@@ -10,9 +10,9 @@
 
   const features = {
     detail: `${names.forecast}（AF詳細・コピー）`,
-    inventory: `${filterAndSort}（装備・強化・分解・AFガチャ・OP変更）`,
+    inventory: `${filterAndSort}（装備・強化・分解・AFガチャ・OP変更・保管庫）`,
     enhanceEstimate: `${names.enhanceEstimate}（目標レベルまでの費用）`,
-    market: `${filterAndSort}（フリマ・オークション・個人間取引）`,
+    market: `${filterAndSort}（フリマ・オークションの閲覧と出品・個人間取引）`,
     marketWatch: `${names.marketWatch}（フリマ最安値）`,
     explore: `${names.explore}（${filterAndSort}・ページ表示）`,
     skipExploreLogs: "戦闘ログスキップ（通常探索・ボス戦・ギルドダンジョン）",

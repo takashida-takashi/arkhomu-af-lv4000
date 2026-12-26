@@ -37,7 +37,7 @@
   }
 
   function controls(store, changed) {
-    const buttons = new Map(), notices = new Map();
+    const buttons = new Map(), notices = new Map(), results = new Map();
     let dialog, dialogSignature;
     const el = (tag, kind, text) => {
       const node = document.createElement(tag);if (kind) node.dataset.ha4 = kind;if (text) node.textContent = text;return node;
@@ -92,6 +92,49 @@
     }
     function scan(enabled) {
       const active = new Set();
+      const resultAnchors = new Set();
+      if (enabled) for (const anchor of document.querySelectorAll('[data-ha4-guild-road-losses]')) {
+        let rows;try { rows = JSON.parse(anchor.getAttribute('data-ha4-guild-road-losses')); } catch { continue; }
+        if (!Array.isArray(rows) || !anchor.getClientRects().length) continue;
+        rows = rows.filter(row => row && typeof row.id === "string" && row.id.length > 0 && row.id.length <= 200);
+        if (!rows.length) continue;
+        resultAnchors.add(anchor);
+        const signature = JSON.stringify([rows, rows.map(row => store.has(row))]);
+        let ui = results.get(anchor);
+        if (ui?.signature !== signature) {
+          const open = ui?.panel.open ?? false;ui?.panel.remove();
+          const panel = el("details", "guild-road-losses"), summary = el("summary", null, `道中敗北の除外候補（${rows.length}件）`);
+          panel.open = open;
+          const note = el("p", null, "道中で10敗して打ち切られたギルダンです。ボス戦だけの敗北は含みません。非表示は後から解除でき、公開情報の更新を確認した場合も解除します。");
+          const choices = [];
+          panel.append(summary, note);
+          for (const row of rows) {
+            const label = el("label"), check = el("input"), hidden = store.has(row);
+            check.type = "checkbox";check.checked = valid(row) && !hidden;check.disabled = hidden || !valid(row);
+            const name = el("span", null, String(row.name || row.id));
+            if (row.guild) name.append(el("small", null, String(row.guild)));
+            if (hidden) name.append(el("small", null, "非表示済み"));
+            else if (!valid(row)) name.append(el("small", null, "公開情報未確認：ギルダン一覧を開いた後、結果画面で再確認してください。"));
+            label.append(check, name);panel.append(label);choices.push({ row, check });
+          }
+          const status = el("small");status.setAttribute("role", "status");
+          const apply = button("選んだギルダンを非表示", () => {
+            let current;try { current = JSON.parse(anchor.getAttribute('data-ha4-guild-road-losses')); } catch { return; }
+            if (!Array.isArray(current)) return;
+            let count = 0;
+            for (const { row, check } of choices) if (check.checked && !check.disabled &&
+                current.some(value => value.id === row.id && value.revision === row.revision) && store.hide(row)) count++;
+            if (count) changed();
+            const next = results.get(anchor);
+            if (next) { next.panel.open = true;next.status.textContent = count ? `${count}件を個別非表示にしました。次回のまとめて挑戦の候補から外れます。` : "追加できる候補がありません。"; }
+          });
+          const update = () => { apply.disabled = !choices.some(({ check }) => check.checked && !check.disabled); };
+          for (const { check } of choices) check.addEventListener("change", update);
+          update();panel.append(apply, status);anchor.after(panel);ui = { panel, signature, status };results.set(anchor, ui);
+        }
+        if (anchor.nextElementSibling !== ui.panel) anchor.after(ui.panel);
+      }
+      for (const [anchor, ui] of results) if (!resultAnchors.has(anchor)) { ui.panel.remove();results.delete(anchor); }
       if (enabled) for (const native of document.querySelectorAll(`[${attribute}]`)) {
         if (!native.getClientRects().length) continue;
         let row;try { row = JSON.parse(native.getAttribute(attribute)); } catch { continue; }

@@ -38,6 +38,7 @@
   globalThis.hakoAfGuildBrowseLayouts = guildLayouts;
   globalThis.hakoAfGuildBrowseOrder = guildBrowseOrder;
   globalThis.hakoAfGuildLineups = {
+    latest: id => savedGuildLineup(id),
     get(id, revision) {
       if (!Number.isSafeInteger(revision)) return;
       const lineup = savedGuildLineup(id);

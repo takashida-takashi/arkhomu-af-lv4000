@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const layouts=new Map(),scope={hakoAfGuildBrowseLayouts:layouts,hakoAfGuildLineups:{get:()=>null}};vm.createContext(scope);
-let source=fs.readFileSync(path.join(__dirname,'../extension/guild-dungeon-main.js'),'utf8').replace('{ startScan };','{ startScan, rowData };');vm.runInContext(source,scope);
+let source=fs.readFileSync(path.join(__dirname,'../extension/guild-dungeon-main.js'),'utf8').replace('{ startScan, readResult, roadLosses };','{ startScan, readResult, roadLosses, rowData };');vm.runInContext(source,scope);
 const translated=k=>({'PASSIVE_HP_NAME':'体力強化','EFFECT_NAME':'燃焼'}[k]??k),row=definition=>({guildId:'guild',slot:2,id:'guild:2',summary:{todayEntrants:10,todayClearers:8},detail:{revision:2,definition,visits:100,clears:80,dailyRemaining:{wins:40,boss:1},reviewSummary:{avg:4.5,count:10}}});
 const definition={bossEnemies:Array.from({length:12},(_,i)=>({master_id:'boss',name:'ボス',level:500+i})),mobEnemies:[{master_id:'mob',name:'雑魚',level:300}],passiveSlots:{boss:{total:3,random:1,chosen:[{skillId:'hp',nameKey:'PASSIVE_HP_NAME'}]}},bossTrialPassive:true,rateBoosts:{boss:{drop:2.5,steal:5}},trialDropFactor:{boss:.7},dungeonEffectList:[{nameKey:'EFFECT_NAME'}],upperPrefixFloor:{chance:.2,minRank:7},rank6MobDrop:{factor:.5,full:6}};
 let current=row(definition),read=()=>JSON.parse(scope.hakoAfGuildDungeonMain.rowData(current,translated,0)),value=read();

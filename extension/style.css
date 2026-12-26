@@ -1448,6 +1448,7 @@ html[data-ha4-slot-home-active] #__nuxt { visibility: hidden; }
   color: #c1f5dc;
   font: 650 12px/1.4 system-ui, sans-serif;
 }
+main[data-ha4-fit-canvas] > .fixed-layout-container { --layout-scale: var(--ha4-layout-scale); }
 [data-ha4-chat-quote] { cursor: pointer; text-decoration: underline dotted; text-underline-offset: .22em; }
 [data-ha4-chat-focus] { outline: 2px solid #d9a7f5; outline-offset: -2px; border-radius: 6px; }
 [data-ha4="chat-note"] { display: block; padding: 3px; color: #ebca8d; font: 12px/1.35 system-ui, sans-serif; }
@@ -2318,3 +2319,7 @@ html[data-ha4-slot-home-active] #__nuxt { visibility: hidden; }
   [data-ha4="planner-route-menu"] { padding: .55rem; }
   [data-ha4="planner-monster-grid"] { grid-template-columns: repeat(auto-fill, minmax(5.7rem, 1fr)); }
 }
+[data-ha4="guild-road-losses"] { margin-block: 10px; padding: 10px 12px; border: 1px solid #80609c; border-radius: 8px; background: #251c33; color: #e6dbef; }
+[data-ha4="guild-road-losses"] > summary { cursor: pointer; font-weight: 700; color: #f4c65d; }
+[data-ha4="guild-road-losses"] > label { display: flex; align-items: flex-start; gap: 8px; margin-block: 8px; overflow-wrap: anywhere; }
+[data-ha4="guild-road-losses"] small { display: block; color: #bfb2cd; }

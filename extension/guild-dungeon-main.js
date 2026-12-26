@@ -6,6 +6,8 @@
   const browseLayouts = globalThis.hakoAfGuildBrowseLayouts;
   const browseOrder = globalThis.hakoAfGuildBrowseOrder;
   const observedLineups = globalThis.hakoAfGuildLineups;
+  const publicRows = new Map();
+  const resultBaselines = new WeakMap();
   const classicLists = new Set(["GuildDungeonNationList", "ExploreGuildDungeonNationList"]);
   const flexList = ".fx-dungeon__list";
   const listSelector = flexList + ',[aria-label="ギルドダンジョンの一覧"]';
@@ -165,8 +167,56 @@
       const equipped = side === "boss" && settings?.bossEnemyArtifacts ? settings.bossEnemyArtifacts : settings?.enemyArtifacts;
       data[side + "Artifacts"] = names(equipped ?? (completeSettings ? [] : null));data[side + "ArtifactCount"] = equipped?.length ?? (completeSettings ? 0 : null);
     }
+    if (Number.isSafeInteger(data.revision) && data.revision >= 0) {
+      if (publicRows.size >= 2000 && !publicRows.has(id)) publicRows.delete(publicRows.keys().next().value);
+      publicRows.set(id, { id, revision: data.revision, name: data.name, guild: data.guild });
+    }
     const value = JSON.stringify(data);
     return value;
+  }
+
+  function knownRevision(id) {
+    const revisions = [browseLayouts?.get(id)?.revision, publicRows.get(id)?.revision, observedLineups?.latest?.(id)?.revision]
+      .filter(value => Number.isSafeInteger(value) && value >= 0);
+    return revisions.length ? Math.max(...revisions) : null;
+  }
+
+  function roadLosses(batch) {
+    const rows = new Map();
+    for (const row of Array.isArray(batch?.dungeons) ? batch.dungeons : []) {
+      if (row?.status !== "gaveUp" || row.bossLost !== false || typeof row.key !== "string" ||
+          !row.key || row.key.length > 200 || !Number.isFinite(row.wins) || !Number.isFinite(row.bossWins) ||
+          row.wins < 0 || row.bossWins <= row.wins) continue;
+      const known = publicRows.get(row.key);
+      const revision = Number.isSafeInteger(row.revision) && row.revision >= 0 ? row.revision : knownRevision(row.key);
+      rows.set(row.key, { id: row.key, revision: revision ?? null,
+        name: String(row.name || known?.name || row.key).slice(0, 200), guild: String(row.guildName || known?.guild || "").slice(0, 200) });
+    }
+    return [...rows.values()];
+  }
+
+  function readResult(anchor, result) {
+    const attribute = "data-ha4-guild-road-losses", batch = result?.guildBatch;
+    let baseline = batch && resultBaselines.get(batch);
+    if (batch && !baseline) { baseline = new Map();resultBaselines.set(batch, baseline); }
+    const rows = roadLosses(batch).filter(row => {
+      const revision = baseline.get(row.id) ?? row.revision;
+      if (revision != null) baseline.set(row.id, revision);
+      row.revision = revision;
+      const latest = knownRevision(row.id);
+      return latest == null || revision == null || latest <= revision;
+    });
+    if (!rows.length) {
+      if (anchor.getAttribute(attribute) != null) {
+        anchor.removeAttribute(attribute);document.dispatchEvent(new Event("hako-af:guild-filter-data"));
+      }
+      return;
+    }
+    const value = JSON.stringify(rows);
+    if (anchor.getAttribute(attribute) !== value) {
+      anchor.setAttribute(attribute, value);
+      document.dispatchEvent(new Event("hako-af:guild-filter-data"));
+    }
   }
 
   function startScan(dependencies, translate, readThrough) {
@@ -272,5 +322,5 @@
     return read;
   }
 
-  globalThis.hakoAfGuildDungeonMain = { startScan };
+  globalThis.hakoAfGuildDungeonMain = { startScan, readResult, roadLosses };
 })();

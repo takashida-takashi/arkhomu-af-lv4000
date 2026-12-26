@@ -630,13 +630,13 @@
     const page = root.querySelector(".explore-result-page,.fx-result");
     if (!page?.getClientRects().length) return;
     let button = page.querySelector(
-      'button[title="最終サマリへ"],button[title="結果までスキップ"],button.fx-timeline__marker--result[aria-label="結果"],button[aria-label="次: 結果"]'
+      'button[title="最終サマリへ"],button[title="結果までスキップ"],button[title="リザルト"],button.fx-result__to-summary,button.fx-timeline__marker--result[aria-label="結果"],button[aria-label="次: 結果"]'
     );
     if (!button) {
       const controls = [...page.querySelectorAll("button")];
       const next = page.querySelector('button[aria-label="次のイベント"]');
       // The compact timeline can omit the final marker when the next page is already the summary.
-      button = controls.find(control => control.textContent.trim() === "結果までスキップ") ??
+      button = controls.find(control => ["結果までスキップ", "リザルト"].includes(control.textContent.trim())) ??
         [...(next?.parentElement.querySelectorAll("button") ?? [])].find(control => control.textContent.trim() === "結果") ??
         (total === 2 ? next ?? controls
           .find(control => /^(?:次の探索(?:\s*→)?|次へ)$/.test(control.textContent.trim())) : null);

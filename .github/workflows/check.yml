@@ -10,6 +10,9 @@ permissions:
   contents: read
 
 jobs:
+  regression:
+    uses: ./.github/workflows/native-compat.yml
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -39,7 +42,7 @@ jobs:
 
   deploy:
     if: github.repository == 'takashida-takashi/arkhomu-af-lv4000' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
+    needs: [build, regression]
     runs-on: ubuntu-latest
     permissions:
       contents: read
