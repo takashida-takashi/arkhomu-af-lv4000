@@ -5,7 +5,7 @@ Release gate: no failed functional suite, browser scenario or current-native com
 | Area | Verification |
 | --- | --- |
 | AF effects, forecasts, OP evaluation, filters and favorites | Unit suites for effects, variants, favorites, forecast target, OP insights and native sort stability; live 77,373-candidate auction sort/filter |
-| Enhancement and gacha | Cost/potion, inventory, native binding, set filling and clipboard calculator suites |
+| Enhancement and gacha | Cost/potion, inventory, native binding, set filling and clipboard calculator suites; standalone potion2 material/success/gain/fee checks and responsive UI switching in all engines |
 | Exploration and batch results | Priority, current layout, favorites, positioning and large-list suites; all browser engines, 10,001 AF plus 50,000 inventory entries |
 | Boss log skip | Current classic title, compact button and flex result button; standalone OFF and manual log review; all browser engines |
 | Auction seller and vault | Classic/flex teleported modal fixtures, native selection/pagination, forecast toggling, persistence and source integrity; live deposit/empty withdrawal checks |
@@ -19,4 +19,4 @@ Release gate: no failed functional suite, browser scenario or current-native com
 
 Browser environments are Chromium with the PC extension, Firefox with the Android userscript and a mobile viewport, and WebKit with the Safari userscript and a mobile viewport. These are automated engine environments, not physical phone hardware. Live PC checks complement the fixtures; real transactions and resource-consuming gameplay are not used as regression tests.
 
-Final local validation: 107 JavaScript syntax checks and 47 unit suites, plus all seven browser suites in each of the three engines. Detailed local package/native reports are kept in ignored `dist/` files. CI reruns the same checks before publication.
+Final local validation: 108 JavaScript syntax checks and 48 unit suites. All seven extension browser suites passed in each engine; the later standalone calculator addition also passed its eighth browser suite in all engines. Detailed local package/native reports are kept in ignored `dist/` files. CI reruns all eight browser suites before publication.

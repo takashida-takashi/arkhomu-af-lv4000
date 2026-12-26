@@ -68,3 +68,4 @@ jobs:
           node tests/browser/artifact-pickers.cjs ${{ matrix.engine }}
           node tests/browser/fixed-canvas.cjs ${{ matrix.engine }}
           node tests/browser/result-skip.cjs ${{ matrix.engine }}
+          node tests/browser/calculator-potion.cjs ${{ matrix.engine }}

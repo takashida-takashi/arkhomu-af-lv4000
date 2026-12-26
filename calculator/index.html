@@ -94,6 +94,7 @@
             margin-bottom: 6px;
             font-weight: bold;
         }
+        #enhancePotionKindLabel[hidden], #enhancePotionKind[hidden] { display: none; }
 
         textarea, input, select {
             width: 100%;
@@ -618,6 +619,13 @@
                 <div class="estimate-heading"><h3 id="materialHeading">素材数・必要金額の目安（Lv4500到達）</h3><div class="inline-setting"><label for="materialUnitPrice">素材1個あたりの相場価格（ゴールド）:</label><input type="text" id="materialUnitPrice" inputmode="decimal" autocomplete="off" placeholder="例：100" oninput="formatMaterialUnitPrice(this, event)" oncompositionend="formatMaterialUnitPrice(this)"></div></div>
                 <p id="materialExtrapolationNote" class="material-estimate-detail" style="margin-bottom: 8px;" hidden>Lv4500を超える能力値は経験式の外挿だよ。素材・費用の見積もりはLv10万までで、Lv4501以降は100Lvごとに素材＋3個、失敗率59%が続くと仮定しているよ。</p>
                 <label><input type="checkbox" id="enhancePotion" style="width:auto" onchange="setPotionEstimate()"> 強化補助薬を使用して見積もる</label>
+                <label id="enhancePotionKindLabel" for="enhancePotionKind" hidden>補助薬の種類・素材量</label>
+                <select id="enhancePotionKind" onchange="setPotionEstimate()" hidden>
+                    <option value="1">強化補助薬</option>
+                    <option value="2:0">強化補助薬2・素材×1</option>
+                    <option value="2:1">強化補助薬2・素材×2</option>
+                    <option value="2:2">強化補助薬2・素材×3</option>
+                </select>
                 <p id="potionEstimate" class="material-estimate-detail" hidden></p>
 
                 <div class="material-estimate-grid">
@@ -711,16 +719,39 @@
     let expectedMaterialsByLevel = [];
     let expectedAttemptsByLevel = [];
     let useEnhancePotion = false;
+    let enhancePotionKind = '1';
+    let enhanceGainMultiplier = 1;
+    // Public game configuration, verified 2026-12-27.
+    const ENHANCE_POTION2_RULES = { successMultiplier: 1.5, successPerExtraSet: .25, gainPerExtraSet: .25, maxExtraSets: 2 };
     const materialEstimateCache = new Map();
     let latestMaterialEstimate = null;
     let calculationTimer = null;
     function setPotionEstimate() {
         useEnhancePotion = document.getElementById('enhancePotion').checked;
+        enhancePotionKind = document.getElementById('enhancePotionKind').value;
+        document.getElementById('enhancePotionKind').hidden = !useEnhancePotion;
+        document.getElementById('enhancePotionKindLabel').hidden = !useEnhancePotion;
         document.getElementById('potionEstimate').hidden = !useEnhancePotion;
         document.getElementById('potionEstimate').textContent = '計算中…';
         materialEstimateCache.clear();synthesisEstimateCache.clear();latestMaterialEstimate = null;latestSynthesisEstimate = null;
         if (isEstimateTargetSupported()) initializeMaterialTables();
         scheduleCalculation();
+    }
+
+    function enhancementPotionOptions() {
+        if (!useEnhancePotion) return { success: 1, materials: 1, gain: 1 };
+        if (!enhancePotionKind.startsWith('2:')) return { success: 1.5, materials: 1, gain: 1 };
+        const extra = Math.max(0, Math.min(ENHANCE_POTION2_RULES.maxExtraSets, Math.floor(Number(enhancePotionKind.slice(2)) || 0)));
+        return { success: ENHANCE_POTION2_RULES.successMultiplier + extra * ENHANCE_POTION2_RULES.successPerExtraSet,
+            materials: 1 + extra, gain: 1 + extra * ENHANCE_POTION2_RULES.gainPerExtraSet };
+    }
+
+    function enhancementLevelGain(increase) {
+        return Math.max(1, Math.floor(increase * enhanceGainMultiplier));
+    }
+
+    function rollEnhancementGain() {
+        return enhancementLevelGain(Math.random() < .1 ? 61 + Math.floor(Math.random() * 120) : 30 + Math.floor(Math.random() * 31));
     }
 
     function isEstimateTargetSupported() {
@@ -755,7 +786,9 @@
     }
 
     function initializeMaterialTables() {
-        const tableSize = MATERIAL_TARGET_LEVEL + 181;
+        const potion = enhancementPotionOptions();
+        enhanceGainMultiplier = potion.gain;
+        const tableSize = MATERIAL_TARGET_LEVEL + enhancementLevelGain(180) + 1;
         materialCostByLevel = new Array(tableSize).fill(0);
         materialFailByLevel = new Array(tableSize).fill(0);
         expectedMaterialsByLevel = new Array(tableSize).fill(0);
@@ -773,7 +806,10 @@
             materialCostByLevel[lv] = MATERIAL_RULES[MATERIAL_RULES.length - 1].cost + 3 * (Math.floor((lv - 4501) / 100) + 1);
             materialFailByLevel[lv] = MATERIAL_RULES[MATERIAL_RULES.length - 1].fail;
         }
-        if (useEnhancePotion) for (let lv = 0; lv < tableSize; lv++) materialFailByLevel[lv] = 1 - Math.min(1, (1 - materialFailByLevel[lv]) * 1.5);
+        for (let lv = 0; lv < tableSize; lv++) {
+            materialCostByLevel[lv] *= potion.materials;
+            materialFailByLevel[lv] = 1 - Math.min(1, (1 - materialFailByLevel[lv]) * potion.success);
+        }
 
         // 失敗分を含む期待値を、目標レベルから逆向きに厳密計算する。
         // E(Lv) = 1回成功するまでの期待消費素材 + 成功後の期待消費素材
@@ -785,8 +821,8 @@
             expectedMaterialsByLevel[lv] = materialCostByLevel[lv] / (1 - materialFailByLevel[lv])
                 + normalExpected * 0.9 + greatExpected * 0.1;
             let normalAttempts = 0, greatAttempts = 0;
-            for (let step = 30; step <= 60; step++) normalAttempts += expectedAttemptsByLevel[lv + step] || 0;
-            for (let step = 61; step <= 180; step++) greatAttempts += expectedAttemptsByLevel[lv + step] || 0;
+            for (let step = 30; step <= 60; step++) normalAttempts += expectedAttemptsByLevel[lv + enhancementLevelGain(step)] || 0;
+            for (let step = 61; step <= 180; step++) greatAttempts += expectedAttemptsByLevel[lv + enhancementLevelGain(step)] || 0;
             expectedAttemptsByLevel[lv] = 1 / (1 - materialFailByLevel[lv]) + normalAttempts / 31 * .9 + greatAttempts / 120 * .1;
         }
     }
@@ -794,7 +830,7 @@
     function sumExpectedAfterLevel(level, minIncrease, maxIncrease) {
         let total = 0;
         for (let increase = minIncrease; increase <= maxIncrease; increase++) {
-            total += expectedMaterialsByLevel[level + increase] || 0;
+            total += expectedMaterialsByLevel[level + enhancementLevelGain(increase)] || 0;
         }
         return total;
     }
@@ -833,11 +869,7 @@
 
                 if (Math.random() < materialFailByLevel[level]) continue;
 
-                if (Math.random() < 0.10) {
-                    level += 61 + Math.floor(Math.random() * 120);
-                } else {
-                    level += 30 + Math.floor(Math.random() * 31);
-                }
+                level += rollEnhancementGain();
             }
             samples[i] = materials;
             attemptsSamples[i] = attempts;
@@ -924,7 +956,7 @@
         expectedCountEl.textContent = '約' + formatNumber(estimate.expectedRounded) + '個';
         expectedProbEl.textContent = '約' + formatPercent(estimate.expectedProbability) + 'で到達する素材数';
         p90CountEl.textContent = '約' + formatNumber(estimate.p90) + '個';
-        if (useEnhancePotion) document.getElementById('potionEstimate').textContent = '強化補助薬：期待値 約' + formatNumber(estimate.potionsExpected) + '個／約90%到達 ' + formatNumber(estimate.potionsP90) + '個。';
+        if (useEnhancePotion) document.getElementById('potionEstimate').textContent = (enhancePotionKind.startsWith('2:') ? '強化補助薬2' : '強化補助薬') + '：期待値 約' + formatNumber(estimate.potionsExpected) + '個／約90%到達 ' + formatNumber(estimate.potionsP90) + '個。';
         updateMaterialCosts();
     }
 
@@ -1002,15 +1034,15 @@
         const cacheKey = [MATERIAL_TARGET_LEVEL, startLevel, coefficient, stars, discountPercent].join(':');
         if (synthesisEstimateCache.has(cacheKey)) return synthesisEstimateCache.get(cacheKey);
         const simulationCount = getEstimateSimulationCount(startLevel);
-        const fees = new Float64Array(MATERIAL_TARGET_LEVEL + 181);
+        const fees = new Float64Array(MATERIAL_TARGET_LEVEL + enhancementLevelGain(180) + 1);
         const expectedFees = new Float64Array(fees.length);
         for (let lv = startLevel; lv < MATERIAL_TARGET_LEVEL; lv++) {
             fees[lv] = getSynthesisFee(lv, coefficient, stars, discountPercent);
         }
         for (let lv = MATERIAL_TARGET_LEVEL - 1; lv >= startLevel; lv--) {
             let normal = 0, great = 0;
-            for (let increase = 30; increase <= 60; increase++) normal += expectedFees[lv + increase];
-            for (let increase = 61; increase <= 180; increase++) great += expectedFees[lv + increase];
+            for (let increase = 30; increase <= 60; increase++) normal += expectedFees[lv + enhancementLevelGain(increase)];
+            for (let increase = 61; increase <= 180; increase++) great += expectedFees[lv + enhancementLevelGain(increase)];
             expectedFees[lv] = fees[lv] / (1 - materialFailByLevel[lv]) + 0.9 * normal / 31 + 0.1 * great / 120;
         }
         // 素材と合成費用を同じ試行から記録。合計予算の90%点は、この同時分布から求める。
@@ -1037,7 +1069,7 @@
                 gold += fees[lv];
                 materials += materialCostByLevel[lv];
                 if (Math.random() < materialFailByLevel[lv]) continue;
-                lv += Math.random() < 0.1 ? 61 + Math.floor(Math.random() * 120) : 30 + Math.floor(Math.random() * 31);
+                lv += rollEnhancementGain();
             }
             trialLevels[sample] = levels;
             budgetGoldSum += budgetGold;
