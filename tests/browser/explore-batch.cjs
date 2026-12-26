@@ -103,7 +103,9 @@ const engines = { pc: [chromium, 'chromium-1223/chrome-win64/chrome.exe'], andro
         await page.getByRole('button', { name: '前のページ', exact: true }).click(); assert.deepEqual(await ids(), first); }
       await controls.getByLabel('探索結果のページ表示', { exact: true }).selectOption('all');
       await page.waitForFunction(() => document.querySelectorAll('.fixture-card').length === 47);
-      await page.locator('.fixture-card').first().click(); assert.equal(await page.locator('#picked').innerText(), 'af-45');
+      await page.locator('.fixture-card').first().click();
+      await page.waitForFunction(() => document.querySelector('#picked')?.textContent === 'af-45');
+      assert.equal(await page.locator('#picked').innerText(), 'af-45');
       await controls.locator('[data-ha4="filter"]').click();
       await filter.getByLabel('拡張ソート', { exact: true }).selectOption('');
       await filter.getByRole('checkbox', { name: 'ドロップ率', exact: true }).uncheck();
