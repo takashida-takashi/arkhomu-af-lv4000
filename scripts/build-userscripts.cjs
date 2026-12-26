@@ -97,6 +97,7 @@ if (missing.length || extra.length) {
 // These UI/data-reader modules do not inspect native function source like the other game bridges do.
 const compactModules = new Set(["feature-names.js", "enhance-estimate.js", "training-sources-main.js", "planner-native-main.js", "mating-shortcut.js", "name-suggestions.js", "filter-popup.js", "stat-simulator-main.js", "stat-compensation.js", "op-insights-main.js", "market-watch.js", "guild-dungeon-filter.js", "training-planner.js", "training-routes.js", "guild-dungeon-hidden.js", "guild-dungeon-tags.js", "dungeon-rewards.js", "explore-favorites.js", "explore-analysis.js"]);
 compactModules.add("guild-dungeon-main.js");
+compactModules.add("hidden-titles.js");
 const moduleSource = file => {
   const source = read(file).replaceAll("globalThis.hakoAf", "modules.hakoAf");
   return "// " + file + "\n" + (compactModules.has(file) ? minify_sync(source, {

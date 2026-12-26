@@ -483,6 +483,7 @@
     if (!toolbar || !instance?.effect) return;
     if (exploreViews.has(instance)) {
       const view = exploreViews.get(instance);
+      view.batched = !!instance.props?.result?.guildBatch;
       if (view.toolbar !== toolbar) { view.toolbar = toolbar;view.cache = null;instance.proxy?.$forceUpdate(); }
       return view;
     }
@@ -493,7 +494,7 @@
     const { pageItems, cardItems, size, sorted, total } = bindings;
     const descriptor = sorted && Object.getOwnPropertyDescriptor(Object.getPrototypeOf(sorted), "value");
     if (!descriptor?.get) return;
-    const view = { instance, toolbar, pager: { ...explorePager(instance.subTree)?.props } };
+    const view = { instance, toolbar, batched: !!instance.props?.result?.guildBatch, pager: { ...explorePager(instance.subTree)?.props } };
     let selectedPage = view.pager?.page ?? 1;
     Object.defineProperty(view, "page", { get: () => selectedPage, set(value) {
       const page = Math.max(1, Math.floor(value) || 1), native = view.pager;
@@ -533,10 +534,12 @@
         Number(b.group.type === "af12") - Number(a.group.type === "af12"));
       const groups = new Map();
       for (const item of ordered) {
-        if (!groups.has(item.group.page)) groups.set(item.group.page, []);
-        groups.get(item.group.page).push(item.original);
+        const priority = view.batched && plan.candidates === "first" && rule.active ? candidate(item) : 0;
+        const key = priority + ":" + item.group.page;
+        if (!groups.has(key)) groups.set(key, { priority, page: item.group.page, items: [] });
+        groups.get(key).items.push(item.original);
       }
-      const pages = [...groups].sort((a, b) => a[0] - b[0]).map(([, items]) => items);
+      const pages = [...groups.values()].sort((a, b) => a.priority - b.priority || a.page - b.page).map(group => group.items);
       const items = plan.paging === "priority" ? pages.flat() : ordered.map(record => record.original);
       const cards = new WeakMap();
       for (const record of ordered) {
@@ -555,14 +558,22 @@
       }
       return projection.standard.pages;
     };
-    const totalPages = projection => projection.plan.paging === "all" ? 1 : projection.plan.paging === "priority" ?
-      Math.max(1, projection.pages.length) : standardPages(projection).length;
+    const priorityPages = projection => {
+      if (!view.batched) return projection.pages;
+      const standard = standardPages(projection), { capacity, wide } = projection.standard;
+      if (projection.priority?.basis !== standard) projection.priority = {
+        basis: standard, pages: projection.pages.flatMap(items => explorePages(items, capacity, wide))
+      };
+      return projection.priority.pages;
+    };
+    const totalPages = projection => projection.plan.paging === "all" && !view.batched ? 1 : projection.plan.paging === "priority" ?
+      Math.max(1, priorityPages(projection).length) : standardPages(projection).length;
     const visibleItems = () => {
       const projection = project(nativeSorted());
       if (!projection) return null;
       const page = view.page = Math.min(view.page, totalPages(projection));
-      if (projection.plan.paging === "all") return projection.items;
-      if (projection.plan.paging === "priority") return projection.pages[page - 1] ?? [];
+      if (projection.plan.paging === "all" && !view.batched) return projection.items;
+      if (projection.plan.paging === "priority") return priorityPages(projection)[page - 1] ?? [];
       return standardPages(projection)[page - 1] ?? [];
     };
     readThrough(total, native => {
@@ -830,7 +841,7 @@
             exploreGrid = view.toolbar.parentElement?.querySelector(":scope > .fx-item-grid,:scope > .grid");
             favoriteResult = { view, result: props?.result ?? stores?.get("exploreResult")?.current?.result,
               kind: props?.kind ?? stores?.get("exploreResult")?.current?.kind };
-            view.toolbar.dispatchEvent(new CustomEvent("hako-af:drops", { bubbles: true, detail: JSON.stringify({ rows: drops.rows, itemNames: drops.itemNames }) }));
+            view.toolbar.dispatchEvent(new CustomEvent("hako-af:drops", { bubbles: true, detail: JSON.stringify({ rows: drops.rows, itemNames: drops.itemNames, batched: view.batched }) }));
           }
         }
         if (exploreGrid && components.has(name) && currentExplore.cache?.plan === explorePlan) {

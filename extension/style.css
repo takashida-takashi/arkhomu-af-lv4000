@@ -1271,6 +1271,7 @@ textarea[data-ha4="training-input"] { width: 100%; resize: vertical; }
 }
 [data-ha4="explore-controls"] { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
 [data-ha4="explore-sort-legend"] { color: #b6d5cf; font-size: 11px; }
+[data-ha4="explore-batch-note"] { flex-basis: 100%; color: #b6d5cf; font-size: 11px; white-space: normal; }
 [data-ha4="explore-match-legend"] { color: #ffd9dc; font-size: 11px; }
 [data-ha4="explore-match-legend"][data-color="blue"] { color: #ddf6ff; }
 [data-ha4="explore-match-legend"][data-color="purple"] { color: #f1ddff; }

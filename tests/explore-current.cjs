@@ -19,6 +19,8 @@ pages = scope.explorePages(items, 40, false);assert.deepEqual(Array.from(pages, 
 const mixed = [ ...Array.from({ length: 9 }, (_, i) => ({ id: "item" + i })), ...items ];
 pages = scope.explorePages(mixed, 40, true);assert.equal(pages[0].length, 24, "Wide AF starts on a new row when only one cell remains");
 assert.deepEqual(Array.from(pages.flat(), p => p.id), mixed.map(p => p.id), "Packing must preserve every ordered record exactly once");
+const largeGroups=[Array.from({length:10001},(_,i)=>af(i)),[{id:'normal'}]],largePages=largeGroups.flatMap(group=>scope.explorePages(group,40,true));
+assert.ok(largePages.every(page=>page.length<=40));assert.equal(largePages.flat().length,10002);assert.equal(new Set(largePages.flat().map(item=>item.id)).size,10002);
 const back = () => {}, next = () => {}, props = { page: 3, onPrev: back, onNext: next };
 const tree = { children: [{ type: { __name: "ResultLootSection" }, props }] };
 assert.equal(scope.explorePager(tree).props, props);

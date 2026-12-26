@@ -754,6 +754,8 @@
       legend.hidden = true;
       const matchLegend = node("span", "explore-match-legend", "✓ 一致した条件");
       matchLegend.hidden = true;
+      const batchNote = node("span", "explore-batch-note", "まとめて挑戦の結果は件数を区切って表示します。すべての獲得品をページ送り・並び替えで確認できます。");
+      batchNote.hidden = true;
       const mode = document.createElement("select");
       mode.setAttribute("aria-label", "探索結果のページ表示");
       mode.replaceChildren(new Option("標準の件数", "standard"), new Option("全件表示", "all"), new Option("優先度別ページ", "priority"));
@@ -761,10 +763,10 @@
         settings.paging = mode.value;
         changeSettings();
       });
-      controls.append(panel.element, mode, legend, matchLegend);
+      controls.append(panel.element, mode, legend, matchLegend, batchNote);
       anchor.append(controls);
       placeExploreStatus(anchor, status);
-      explore = { anchor, panel, controls, status, statusCount, statusBasis, statusDetail, mode, legend, matchLegend };
+      explore = { anchor, panel, controls, status, statusCount, statusBasis, statusDetail, mode, legend, matchLegend, batchNote };
       return explore;
     }
 
@@ -776,11 +778,15 @@
       const { anchor, rows: data } = currentDrops;
       const ui = prepareExplore(anchor);
       const { state } = ui.panel;
-      if (ui.mode.value !== settings.paging) ui.mode.value = settings.paging;
+      const batched = currentDrops.batched === true;
+      const paging = batched && settings.paging === "all" ? "standard" : settings.paging;
+      if (ui.mode.value !== paging) ui.mode.value = paging;
+      ui.mode.querySelector('option[value="all"]').disabled = batched;
+      ui.batchNote.hidden = !batched;
       const plan = { enabled: true, root: state.root, useForecast: state.useForecast, showUnknown: state.showUnknown,
         autoFavorite: state.autoFavorite !== false,
         sort: state.sortKey ? { key: state.sortKey, direction: state.sortDirection, forecast: state.useForecast } : null,
-        paging: settings.paging, groups: settings.groups, itemPriorities: itemPriorities(settings.itemPriorities), candidates: settings.candidates };
+        paging, groups: settings.groups, itemPriorities: itemPriorities(settings.itemPriorities), candidates: settings.candidates };
       applyExplore(plan);
       const config = JSON.stringify([plan, settings.thresholdName]);
       if (config === ui.signature && data === ui.data) return;
@@ -1187,7 +1193,7 @@
       }
       receive(event, data => {
         const rows = Array.isArray(data) ? data : data?.rows;
-        if (Array.isArray(rows)) currentDrops = previousDrops = { anchor: event.target, rows, itemNames: data?.itemNames, payload: event.detail };
+        if (Array.isArray(rows)) currentDrops = previousDrops = { anchor: event.target, rows, itemNames: data?.itemNames, batched: data?.batched === true, payload: event.detail };
       });
     });
     document.addEventListener("hako-af:balance", event => receive(event, recordBalance));

@@ -50,4 +50,14 @@ assert.deepEqual(disposed.calls, [["remaining", true]], 'Bulk-disposed result ca
 const duringDisposal = fixture([af("later-disposed")]);duringDisposal.controller.update(duringDisposal.context);
 duringDisposal.controller.update({ ...duringDisposal.context, excluded: new Set(["later-disposed"]) });drain();
 assert.deepEqual(duringDisposal.calls, [], 'A replaced native disposal set invalidates queued work');
+const bulk = fixture(Array.from({ length: 10000 }, (_, i) => af('bulk-' + i))), bulkCalls = [];
+bulk.context.store.setArtifactFavoritesLocal = (ids, value) => { bulkCalls.push([...ids]);for (const id of ids) bulk.flags.set(id, value); };
+bulk.controller.update(bulk.context);tick();assert.equal(bulkCalls.length, 1);assert.equal(bulkCalls[0].length, 100);
+bulk.controller.update({ ...bulk.context, enabled: false });drain();assert.equal(bulkCalls.length, 1, 'Bulk work remains cancellable');
+bulk.controller.update(bulk.context);drain();assert.equal(bulkCalls.length, 100);assert.equal(bulk.calls.length, 0, 'The native inventory is updated once per batch, never per item');
+assert.equal(new Set(bulkCalls.flat()).size, 10000);assert.ok(bulk.context.inputs[0].every(item => item._artifact.is_favorite));
+const rejected = fixture([af('no-bulk-retry')]);let bulkFailures = 0;
+rejected.context.store.setArtifactFavoritesLocal = () => { bulkFailures++;throw Error('unavailable'); };
+rejected.controller.update(rejected.context);drain();rejected.controller.update({ ...rejected.context });drain();
+assert.equal(bulkFailures, 1);assert.equal(rejected.warnings.length, 1);
 console.log("Explore favorites: true matches only, full result and boss rewards, native overrides, deduplication, manual removals, batched cancellation, account/view guards, revisions and bounded failure passed.");
