@@ -1,4 +1,5 @@
 /dist/
+/output/
 /node_modules/
 /.native-compat-cache/
 /native-compat-report.json

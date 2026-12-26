@@ -25,4 +25,7 @@ home.scrollTop = 380;run(700);scan(false);assert.equal(home.scrollTop, 380, "Hom
 location.pathname = "/explore-result";current = { kind: "step", result: {} };result.scrollTop = 270;scan(true);
 assert.equal(result.scrollTop, 270, "Ordinary result position is preserved");
 location.pathname = "/";home.scrollTop = 150;scan(false);assert.equal(home.scrollTop, 150, "Ordinary home navigation is preserved");
+location.pathname = "/explore-result";current = { kind: "step", result: { guildBatch: { dungeons: [{ key: "A" }, { key: "B" }] } } };
+result.scrollTop = 270;scan(true);assert.equal(result.scrollTop, 0, "A batch containing boss fights resets at the combined summary");
+location.pathname = "/";home.scrollTop = 200;current = null;scan(false);assert.equal(home.scrollTop, 0, "Batch results also reset the home transition");
 console.log("Explore position: boss entry/summary/home, late bottom retention, delayed mount, one-shot behavior, user cancellation and ordinary navigation passed.");

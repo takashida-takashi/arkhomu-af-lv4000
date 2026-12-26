@@ -656,7 +656,7 @@
     }
     const current = stores?.get("exploreResult")?.current;
     let anchor;
-    if (resultPage && current?.kind === "boss" && current.result) {
+    if (resultPage && current?.result && (current.kind === "boss" || current.kind === "step" && current.result.guildBatch)) {
       bossPosition = true;
       anchor = root.querySelector(".explore-result-page,.fx-result");
       if (!anchor?.getClientRects().length || positionedResult === current.result && (positionedSummary || !summaryShown)) return;
@@ -919,6 +919,13 @@
     const losses = amountOf(battleLose);
     const hasBattleCounts = Number.isSafeInteger(wins) && Number.isSafeInteger(losses);
     const battleResults = hasBattleCounts ? { wins, losses } : {};
+    if (result.guildBatch) {
+      publish(anchor, "hako-af:explore-analysis", {
+        mode, hasDrops, elapsedMs, current: battleResults,
+        timingOnlyNote: "まとめて挑戦の結果は、1ストックあたりの換算対象外です。"
+      });
+      return;
+    }
     const battles = (wins ?? 0) + (losses ?? 0);
     const guildStore = guild ? stores?.get("guildDungeon") : null;
     const latestGuildResult = guildStore?.result;

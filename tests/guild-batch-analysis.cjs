@@ -1,0 +1,11 @@
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync(path.join(__dirname,'../extension/extras-main.js'),'utf8'),records=[];
+const result={dungeon:{is_guild:true},guildBatch:{dungeons:[{key:'A'},{key:'B'}]},summary:{battleWin:2,battleLose:1,totalExp:30,totalGold:40,items:[]}};
+const current={kind:'step',result,partyIndex:1},stores=new Map([['exploreResult',{current}],['userProfile',{profile:{id:'test'}}]]);
+const scope={options:{exploreAnalysis:true},URLSearchParams,location:{search:''},amountOf:x=>Number(x)||0,exploreParty:x=>x,observeExploreRun:()=>undefined,publish:(...args)=>records.push(args)};
+vm.createContext(scope);vm.runInContext(source.slice(source.indexOf('  function readExploreAnalysis'),source.indexOf('  function observeGachaReveal')),scope);
+scope.readExploreAnalysis({getClientRects:()=>[1]},current,{total:0},stores,{},true);
+assert.equal(records.length,1);const data=records[0][2];assert.equal(data.mode,'guild');assert.equal(data.current.wins,2);assert.equal(data.current.losses,1);
+assert.equal(data.current.stocks,undefined,'Different sessions have independent rounding and the combined result exposes no consumed stock count');
+assert.match(data.timingOnlyNote,/まとめて挑戦/);
+console.log('Combined guild results: battle counts are retained without inventing per-stock averages.');

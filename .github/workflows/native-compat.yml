@@ -74,4 +74,7 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Check classic and mobile UI using isolated fixtures
-        run: npm run test:browser -- ${{ matrix.engine }}
+        run: |
+          npm run test:browser -- ${{ matrix.engine }}
+          node tests/browser/guild-batch.cjs ${{ matrix.engine }}
+          node tests/browser/explore-batch.cjs ${{ matrix.engine }}

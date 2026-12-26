@@ -1464,7 +1464,7 @@
   document.addEventListener("change", event => {
     if (event.target instanceof Element && (event.target.matches(MARKET_SORT) ||
         event.target.closest(GACHA_INPUT) || event.target.matches("select") &&
-        event.target.closest("[data-ha4-guild-filter-list]") && !event.target.closest(OWN))) requestScan();
+        event.target.closest("[data-ha4-guild-filter-list],[data-ha4-guild-batch]") && !event.target.closest(OWN))) requestScan();
   }, true);
 
   new MutationObserver(records => {

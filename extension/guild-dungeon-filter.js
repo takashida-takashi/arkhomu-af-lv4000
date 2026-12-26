@@ -7,7 +7,7 @@
   const createPopup = globalThis.hakoAfFilterPopup;
   const conditionRows = globalThis.hakoAfConditionRows;
   const { activeGroup, evaluateGroup, validationError } = globalThis.hakoAfListRules;
-  const listSelector = "[data-ha4-guild-filter-list]";
+  const listSelector = "[data-ha4-guild-filter-list],[data-ha4-guild-batch]";
   const rowSelector = "[data-ha4-guild-filter-row]";
   const pendingBadgeSelector = '[data-ha4="guild-unknown"]';
   const emptyGroupAttribute = "data-ha4-guild-empty";
@@ -264,7 +264,10 @@
       for (const [list, panel] of panels) {
         if (!isEnabled() || !list.isConnected || !list.matches(listSelector)) clear(list, panel);
       }
-      if (!isEnabled()) { hiddenUI?.scan(false);tagUI?.scan(false);return; }
+      if (!isEnabled()) {
+        document.dispatchEvent(new CustomEvent("hako-af:guild-batch-plan", { detail: '{"enabled":false}' }));
+        hiddenUI?.scan(false);tagUI?.scan(false);return;
+      }
       const group = activeGroup(state.root, undefined, isActive);
       const error = validationError(group);
       const active = !error && group.children.length > 0;
@@ -325,6 +328,36 @@
           const nativeSort = list.querySelector(":scope > .fx-dungeon__guild-bar,:scope > div:has(> select[aria-label='並び順'])");
           if (nativeSort) nativeSort.after(panel.toolbar);
           else list.prepend(panel.toolbar);
+        }
+        if (list.hasAttribute("data-ha4-guild-batch")) {
+          const { id, rows } = JSON.parse(list.getAttribute("data-ha4-guild-batch"));
+          if (dismissed?.observe(rows)) persist();
+          const counts = new Map(), allowed = [], tagRows = [];
+          let matched = 0, pending = 0, hidden = 0;
+          for (const data of rows) {
+            for (const [key, value] of Object.entries(data)) if (value != null) counts.set(key, (counts.get(key) ?? 0) + 1);
+            const result = active ? evaluateGroup(data, group, false, undefined, evaluate) : true;
+            if (result === true) matched++;if (result === null) pending++;
+            if (dismissed?.has(data)) { hidden++;continue; }
+            if (!(result === true || result === null && state.showUnknown) || state.hideFinished && data.todayClosed === "1") continue;
+            tagRows.push(data);if (!tags || tags.matches(data.id)) allowed.push(data);
+          }
+          const order = state.sortDirection === "asc" ? 1 : -1;
+          if (state.sortKey) allowed.sort((a, b) => a[state.sortKey] == null ? b[state.sortKey] == null ? 0 : 1 : b[state.sortKey] == null ? -1 : order * (a[state.sortKey] - b[state.sortKey]));
+          const plan = JSON.stringify({ enabled: true, id, ids: allowed.map(row => row.id) });
+          if (panel.batchPlan !== plan) {
+            panel.batchPlan = plan;document.dispatchEvent(new CustomEvent("hako-af:guild-batch-plan", { detail: plan }));
+          }
+          hiddenUI?.toolbar(panel.toolbar, panel.displayOptions);tagUI?.toolbar(panel.toolbar, tagRows, panel.displayOptions);
+          panel.combine.checked = state.combineNations;
+          panel.pendingToggle.hidden = pending === 0;panel.pendingToggle.textContent = state.showUnknown ? "未確認を隠す" : `未確認 ${pending}件も表示`;
+          panel.pendingToggle.setAttribute("aria-pressed", String(state.showUnknown));
+          panel.finishedToggle.hidden = true;panel.combine.parentElement.hidden = true;
+          const message = `まとめて挑戦 ${allowed.length} / ${rows.length}件・個別非表示 ${hidden}件` + (pending ? `・未確認 ${pending}件` : "");
+          panel.visibleCount.textContent = `${allowed.length}件`;panel.visibleCount.title = message;panel.status.textContent = message;
+          panel.popup.refresh([...fields], counts, { active, matched, unknown: pending, matchingIds: [], resultLabel: "一致", message,
+            selectionNotice: "拡張フィルタ・個別非表示・選択中のタグを、挑戦候補と選択数・入場料に反映します。" });
+          continue;
         }
         const rows = [...list.querySelectorAll(rowSelector)].map(readRow);
         if (dismissed?.observe(rows.map(row => row.data))) persist();

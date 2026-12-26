@@ -11,6 +11,20 @@
   const listSelector = flexList + ',[aria-label="ギルドダンジョンの一覧"]';
   const listAttribute = "data-ha4-guild-filter-list";
   const rowAttribute = "data-ha4-guild-filter-row";
+  const batches = new Map();
+  let batchId = 0, batchEnabled = true;
+  globalThis.document?.addEventListener("hako-af:guild-batch-plan", event => {
+    let plan;try { plan = JSON.parse(event.detail); } catch { return; }
+    batchEnabled = plan.enabled !== false;
+    for (const binding of batches.values()) {
+      if (batchEnabled && binding.id !== plan.id) continue;
+      const next = batchEnabled && Array.isArray(plan.ids) ? plan.ids : null;
+      const signature = JSON.stringify([batchEnabled, next]);
+      if (binding.signature === signature) continue;
+      binding.signature = signature;binding.order = next && new Map(next.map((id, index) => [id, index]));
+      binding.ref.dep.trigger();
+    }
+  });
   const number = value => (typeof value === "number" || typeof value === "string" && value.trim()) &&
     Number.isFinite(Number(value)) ? Number(value) : null;
   const flag = value => typeof value === "boolean" ? String(Number(value)) : null;
@@ -155,12 +169,62 @@
     return value;
   }
 
-  function startScan(dependencies, translate) {
+  function startScan(dependencies, translate, readThrough) {
+    const batchOwners = new Set();
+    const batchOpen = !!document.querySelector(".gdb-foot");
     const contexts = new WeakMap();
     const selected = [];
     const countries = new Map();
     const rememberCountries = groups => { for (const group of groups) if (group.nationId != null && group.name) countries.set(String(group.nationId), group.name); };
     const read = (name, instance, vnode, el) => {
+      let owner = batchOpen ? instance : null;
+      for (let depth = 0; owner && depth < 8 && !["GuildDungeonBatchModal", "ExploreGuildDungeonBatchModal"].includes(owner.type?.__name); depth++) owner = owner.parent;
+      if (owner && !["GuildDungeonBatchModal", "ExploreGuildDungeonBatchModal"].includes(owner.type?.__name)) owner = null;
+      if (owner && !batchOwners.has(owner)) {
+        const refs = dependencies(instance.effect);
+        const groups = refs.find(ref => Array.isArray(ref._value) && ref._value.some(group =>
+          ["active", "open"].includes(group?.id) && Array.isArray(group.rows)) ||
+          String(ref.fn).includes("UI_GUILD_DUNGEON_BATCH_GROUP_OPEN"));
+        const known = [...batches.values()].find(row => row.instance === owner);
+        const pending = known ? [known.ref] : groups ? [groups] : [...refs], seen = new Set();
+        while (pending.length && seen.size < 300) {
+          const ref = pending.shift();if (seen.has(ref)) continue;seen.add(ref);
+          const value = ref?._value;
+          if (value && Array.isArray(value.active) && Array.isArray(value.open) && typeof ref.fn === "function") {
+            let binding = [...batches.values()].find(row => row.ref === ref);
+            const root = [...document.querySelectorAll(".gdb-foot")].map(node => node.closest('[data-base-modal-root],dialog'))
+              .find(node => node?.querySelector("select"));
+            // Let native preparation finish its default selection before projecting it.
+            if (!binding && !root?.querySelector(".gdb-head")) break;
+            if (!binding) {
+              binding = { id: ++batchId, ref, instance: owner, raw: value, order: null };
+              if (!readThrough(ref, native => {
+                binding.raw = native;
+                if (!batchEnabled) return native;
+                const project = rows => rows.filter(row => binding.order?.has(row.key))
+                  .sort((a, b) => binding.order.get(a.key) - binding.order.get(b.key));
+                return { ...native, active: project(native.active), open: project(native.open) };
+              })) break;
+              batches.set(binding.id, binding);ref.dep.trigger();
+            }
+            const container = root?.querySelector("select")?.parentElement?.parentElement;
+            if (container && owner.props.modelValue) {
+              batchOwners.add(owner);
+              binding.container = container;
+              const entries = owner.props.guild?.sortedEntries?.value ?? [];
+              const byKey = new Map(entries.map(row => [Number(row.slot ?? row.summary?.slot) > 1 ? `${row.guildId}:${Number(row.slot ?? row.summary?.slot)}` : String(row.guildId), row]));
+              const rows = [...binding.raw.active, ...binding.raw.open].map((row, index) => {
+                const entry = byKey.get(row.key) ?? { ...row, summary: { ...row.session, entryFee: row.fee, specialEntryFee: row.fee, specialToday: row.special } };
+                return JSON.parse(rowData(entry, translate, index));
+              });
+              const source = JSON.stringify({ id: binding.id, rows });
+              if (container.getAttribute("data-ha4-guild-batch") !== source) container.setAttribute("data-ha4-guild-batch", source);
+            }
+            break;
+          }
+          pending.unshift(...dependencies(ref));
+        }
+      }
       if (classicLists.has(name) && instance && el?.nodeType === 1) {
         const groups = instance.props?.groups ?? [];
         rememberCountries(groups);
@@ -190,6 +254,10 @@
       }
     };
     read.finish = () => {
+      for (const [id, binding] of batches) {
+        if (binding.instance.isUnmounted || !binding.instance.props.modelValue) binding.container?.removeAttribute("data-ha4-guild-batch");
+        if (binding.instance.isUnmounted) batches.delete(id);
+      }
       const active = new Set();
       for (const { el, value } of selected) {
         const area = el.closest('[data-base-modal-root],dialog') ?? el.closest('.fx-dungeon') ?? document.getElementById("__nuxt");

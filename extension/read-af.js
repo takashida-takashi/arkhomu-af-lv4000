@@ -629,7 +629,7 @@
     const matingPage = /^\/(?:f\/)?mating(?:\/|$)/.test(location.pathname);
     let legacyMatingParents;
     const translate = key => app?.config?.globalProperties?.$t?.(key) ?? key;
-    const readGuildDungeon = guildDungeon?.startScan(dependencies, translate);
+    const readGuildDungeon = guildDungeon?.startScan(dependencies, translate, readThrough);
     const readDungeonRewards = dungeonRewards?.startScan(stores, translate);
     let chatReplies;
     const getChatReplies = () => chatReplies ??= extras.indexChatReplies(stores?.get("chat"));
