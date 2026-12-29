@@ -83,7 +83,7 @@ function copyPreviousDownloads(site) {
 
 const files = ["feature-names.js", "popup-dismiss.js", "forecast.js", "artifact-effects.js", "list-rules.js", "name-suggestions.js", "filter-popup.js", "hidden-titles.js", "extras.js", "extras-main.js",
   "enhance-estimate.js", "explore-analysis.js", "market-watch.js", "party-share-main.js", "training-sources-main.js", "planner-native-main.js", "training-preview-main.js", "stat-compensation.js", "mating-shortcut.js", "training-routes-main.js",
-  "party-share.js", "training-routes.js", "training-artifacts.js", "training-preview.js", "training-planner.js", "expedition.js", "guild-dungeon-hidden.js", "guild-dungeon-tags.js", "guild-dungeon-filter.js", "dungeon-rewards.js", "content.js", "gacha-sets.js",
+  "party-share.js", "training-routes.js", "training-artifacts.js", "training-preview.js", "training-planner.js", "expedition.js", "guild-dungeon-hidden.js", "guild-dungeon-tags.js", "guild-dungeon-filter.js", "dungeon-rewards.js", "early-ui.js", "content.js", "gacha-sets.js",
   "expedition-main.js", "expedition-native.js", "monster-boxes.js", "guild-dungeon-main.js", "dungeon-rewards-main.js", "stat-simulator-main.js", "op-model-data.js", "op-insights-main.js", "explore-favorites.js", "read-af.js"];
 const desktopOnly = new Set(["frame-context.js", "local-reload.js", "desktop-update.js", "slot-home.js"]);
 const bundled = new Set([...files, "market-snapshot.js", "update-check.js"]);
@@ -99,6 +99,7 @@ const compactModules = new Set(["feature-names.js", "enhance-estimate.js", "trai
 compactModules.add("guild-dungeon-main.js");
 compactModules.add("hidden-titles.js");
 compactModules.add("list-rules.js");
+compactModules.add("early-ui.js");
 compactModules.add("content.js");
 const moduleSource = file => {
   const source = read(file).replaceAll("globalThis.hakoAf", "modules.hakoAf");

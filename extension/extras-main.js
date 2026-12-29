@@ -1003,10 +1003,47 @@
   }
 
   function gachaStage(name, props, parent) {
-    if (!options.gacha) return null;
-    if (name !== "RevealGachaStage" && name !== "RevealTicketStage") return parent;
+    if (!artifactGachaReveals.has(name) && name !== "RevealTicketStage") return parent;
+    const modern = name === "RevealGachaStage";
+    const ticket = name === "RevealTicketStage";
     if (!props?.modelValue || !Array.isArray(props.resultItems)) return null;
-    return { items: props.resultItems, ticket: name === "RevealTicketStage" };
+    const report = !ticket && options.gachaReport !== false && Array.isArray(props.rewards) &&
+      Array.isArray(props.resultLabels) && props.rewards.length > 1 && props.rewards.length === props.resultLabels.length;
+    if (!report && !options.gacha) return null;
+    return { items: props.resultItems, ticket, stats: options.gacha && (modern || ticket), report: report ? props : null };
+  }
+
+  function readGachaResult(stage, grid) {
+    const result = stage.report;
+    if (!result || !grid.matches(".rv-grid,.multi-result-grid,.fx-agreveal__grid")) return;
+    const mass = grid.classList.contains("rv-grid--mass");
+    const cards = Array.from(grid.children);
+    if (grid.matches(".rv-grid") && !cards.every(el => el.matches(".rv-card.rv-card--revealed"))) return;
+    if (!cards.length || (grid.matches(".rv-grid") && !grid.closest(".rv-gacha-many")?.querySelector(".rv-gacha-many__chips"))) return;
+    if (grid.matches(".multi-result-grid") && !cards.every(el => el.matches(".multi-result-card.is-revealed"))) return;
+    if (grid.matches(".fx-agreveal__grid") && !cards.every(el => el.matches("li") && el.querySelector(":scope > .fx-agreveal__card--revealed"))) return;
+    // The game already stacks common rewards in large draws. Preserve its order
+    // and let it display quantities. Abort if an update changes the stack mapping.
+    const rows = [], seen = new Set();
+    for (let i = 0; i < result.rewards.length; i++) {
+      const reward = result.rewards[i], label = result.resultLabels[i];
+      if (!reward?.kind || typeof label !== "string" || !label.trim()) return;
+      const { kind, itemId, resourceKey, recipeId, resultMonsterId, skillId, skillEffect, monsterId, skillPoint } = reward;
+      const special = Array.isArray(reward.customTraits) && reward.customTraits.length > 0;
+      const key = kind === "gold" ? "gold" : kind === "resource" ? resourceKey :
+        kind === "recipe" ? recipeId ?? resultMonsterId : kind === "item" && !special ? itemId : null;
+      if (mass && key) {
+        const id = kind + ":" + key;
+        if (seen.has(id)) continue;
+        seen.add(id);
+      }
+      const points = typeof label === "string" && label.match(/・Pt([\d,]+)）$/)?.[1].replaceAll(",", "");
+      const count = Number(kind === "permanent_skill" ? skillPoint ?? points : reward.amount);
+      rows.push({ kind, label, key: key ?? (kind === "egg" && !special ? itemId :
+        kind === "permanent_skill" && skillId ? skillEffect + ":" + skillId : kind === "skin" ? monsterId : undefined),
+        amount: Number.isFinite(count) && count > 0 ? count : 1, special });
+    }
+    if (rows.length === cards.length) publish(grid, "hako-af:gacha-result", { rows });
   }
 
   function readGachaCard(stage, vnode, props, el, artifactSnapshot, powerOf, requestPower) {
@@ -1593,7 +1630,7 @@
   }
   document.addEventListener("click", handleQuote, true);
   document.addEventListener("keydown", handleQuote, true);
-  globalThis.hakoAfExtrasMain = { readDrops, readExploreAnalysis, dropType, exploreGroup, prioritizeExploreResource, readInventoryItem, readSkillEditor, readSkillToggle, observeGachaReveal, gachaStage, readGachaCard,
+  globalThis.hakoAfExtrasMain = { readDrops, readExploreAnalysis, dropType, exploreGroup, prioritizeExploreResource, readInventoryItem, readSkillEditor, readSkillToggle, observeGachaReveal, gachaStage, readGachaResult, readGachaCard,
     prepareQuote, indexChatReplies, skipExploreLogs, resetExplorePosition, observeAlertPage, homeObserverNames, openWatchedItem, readSlotBonus,
     hiddenTitlesEnabled: () => options.hiddenTitles === true,
     enhanceEstimateEnabled: () => options.enhanceEstimate === true, readEnhanceEstimate, watchMarketPrices,

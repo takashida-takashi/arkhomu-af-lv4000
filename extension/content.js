@@ -76,10 +76,12 @@
   const LIST_ATTRIBUTE_ROOTS = [FLEX_LISTS, CLASSIC_GRID, CLASSIC_EQUIP, "[data-base-modal-root]", ".fx-alist-controls",
     "[data-ha4-list-scope]", "[data-ha4-list-scope] button[aria-expanded]"].join(",");
   const extrasApi = globalThis.hakoAfExtras;
+  const earlyUI = globalThis.hakoAfEarlyUI;
+  delete globalThis.hakoAfEarlyUI;
   const GACHA_CARD = ".rv-card";
   const monsterRoots = '.fx-mlist,.fx-mfilter,[data-ha4-monster-list],input[placeholder="例: 火炎斬り"]';
   const guildDungeonRoots = '.fx-dungeon__list,.fx-dungeon-stage__thumbs,.fx-dungeon,[data-base-modal-root],[aria-label="ギルドダンジョンの一覧"]';
-  const extrasRoots = '[data-chat-message-id],.fx-summary-page,.fx-summary,.fx-result,.fx-settings,.fx-topbar,#fx-todo,[aria-label="国のお知らせ"],[data-ha4-settings-anchor],[data-ha4-home-root],[data-ha4-market-watch-root],[data-home-tutorial-root],[data-ha4-shop-notification],.fx-home,.fx-shop-buy,.shop-cell-nolp,.fx-shop-marks,.fx-race-exchange,.fx-ark-product,.fx-wbase-home__outpost,.fx-skedit,.skill-reserve-toggle,.fx-aenh__panel,.fx-bento,.fx-expd,.expedition-modal-body,[data-bento-pointer-slot],#__nuxt header,' + GACHA_CARD + ',' + monsterRoots + ',' + guildDungeonRoots;
+  const extrasRoots = '[data-chat-message-id],.fx-summary-page,.fx-summary,.fx-result,.fx-settings,.fx-topbar,#fx-todo,[aria-label="国のお知らせ"],[data-ha4-settings-anchor],[data-ha4-home-root],[data-ha4-market-watch-root],[data-home-tutorial-root],[data-ha4-shop-notification],.fx-home,.fx-shop-buy,.shop-cell-nolp,.fx-shop-marks,.fx-race-exchange,.fx-ark-product,.fx-wbase-home__outpost,.fx-skedit,.skill-reserve-toggle,.fx-aenh__panel,.fx-bento,.fx-expd,.expedition-modal-body,[data-bento-pointer-slot],#__nuxt header,' + (earlyUI ? earlyUI.roots + ',' : '') + GACHA_CARD + ',' + monsterRoots + ',' + guildDungeonRoots;
   const normalRoute = () => location.pathname.replace(/^\/f\//, "/");
   const isOwnProfile = () => /^\/profile\/?$/.test(normalRoute());
   let finishEstimateScan;
@@ -1283,6 +1285,7 @@
     currentCards.clear();
     listSnapshots = new WeakMap();
     gachaSnapshots.clear();
+    earlyUI?.reset();
     exploreCards.clear();
     standardTraits = [];
     classicUI = [];
@@ -1309,6 +1312,7 @@
     renderUI("強化見積もり", () => finishEstimateScan?.());
     renderUI("探索統計", () => exploreAnalysis?.finishScan());
     renderUI("相場表示", () => marketWatch?.afterRead());
+    if (extras && earlyUI) renderUI("先行表示", () => earlyUI.finish(extras.enabled, normalRoute(), node));
     if (extras?.enabled("gacha")) renderUI("ガチャ", renderGachaStats);
     if (extras?.enabled("explore")) renderUI("探索結果", renderExploreCards);
     if (!extras || extras.enabled("detail")) renderUI("AF予測", renderDetails);
@@ -1554,7 +1558,7 @@
           break;
         }
         if (record.attributeName === "aria-hidden") {
-          if (extras?.enabled("gacha") && target?.matches(".rv-card__hit") && target.closest(GACHA_CARD)) {
+          if ((extras?.enabled("gacha") || extras?.enabled("gachaReport")) && target?.matches(".rv-card__hit") && target.closest(GACHA_CARD)) {
             requestScan();
             break;
           }

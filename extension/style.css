@@ -2323,3 +2323,90 @@ main[data-ha4-fit-canvas] > .fixed-layout-container { --layout-scale: var(--ha4-
 [data-ha4="guild-road-losses"] > summary { cursor: pointer; font-weight: 700; color: #f4c65d; }
 [data-ha4="guild-road-losses"] > label { display: flex; align-items: flex-start; gap: 8px; margin-block: 8px; overflow-wrap: anywhere; }
 [data-ha4="guild-road-losses"] small { display: block; color: #bfb2cd; }
+
+/* Restrict the PC changes to the original cramped layout. The native panels,
+   virtual scroll owners, inputs, focus order and click targets stay in place. */
+@media (min-width: 1100px) and (min-height: 620px) and (orientation: landscape) {
+  .modal-content.modal-2xl.modal-fixed-h:has(> .modal-scroll > [data-ha4-room="recipes"]) {
+    max-width: min(96vw, 1600px) !important;
+  }
+  [data-ha4-room="recipes"] {
+    display: grid !important;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(234px, 19vw, 310px);
+    gap: .65rem !important;
+  }
+  [data-ha4-room="recipes"] > :first-child { grid-column: 1 / -1; }
+  [data-ha4-room="recipes"] > :nth-child(2) {
+    display: grid !important;
+    grid-template-columns: minmax(335px, 41fr) minmax(0, 59fr);
+    gap: .65rem !important;
+    min-width: 0;
+  }
+  [data-ha4-room="recipes"] > :nth-child(2) > section {
+    width: 100% !important;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  [data-ha4-room="recipes"] > :nth-child(2) > section > div { min-height: 100%; }
+  [data-ha4-room="recipes"] > :nth-child(2) > section:last-child { overflow-x: hidden; }
+  [data-ha4-room="recipes"] .touch-manipulation:has(.insert-candidate-cell) > .shrink-0:last-child {
+    width: clamp(230px, 48%, 440px) !important;
+  }
+  [data-ha4-room="recipes"] > :last-child { min-height: 0; min-width: 0; overflow-y: auto; }
+  [data-ha4-room="recipes"] > :last-child > div { min-height: 100%; padding: .5rem; }
+  [data-ha4-room="recipes"] > :last-child > div > :first-child {
+    flex-wrap: wrap; gap: .4rem; position: sticky; top: 0; z-index: 2; background: inherit;
+  }
+  [data-ha4-room="recipes"] > :last-child > div > :first-child > button { padding-inline: .6rem; }
+  [data-ha4-room="recipes"] > :last-child > div > .grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: .4rem;
+  }
+  [data-ha4-room="recipes"] > :last-child > div > .grid > div {
+    padding: .4rem .5rem; gap: .5rem; min-width: 0;
+  }
+  [data-ha4-room="parents"] > :first-child {
+    min-height: 0 !important;
+    height: clamp(240px, 34%, 310px);
+    padding: .65rem;
+    gap: .65rem;
+  }
+  [data-ha4-room="parents"] > :first-child > div {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+  [data-ha4-room="parents"] > :first-child > div:first-child > :nth-child(2) { min-height: 0; }
+  [data-ha4-room="parents"] > :first-child > div:first-child > :last-child { padding-block: .4rem; gap: 1rem; }
+  [data-ha4-room="parents"] > :first-child > div:last-child { width: 51%; padding-left: .65rem; }
+  [data-ha4-room="parents"] > :first-child .mating-pred-pc { min-height: 0; max-height: none; }
+}
+
+[data-ha4-result-out] { display: none !important; }
+[data-ha4="gacha-report"] {
+  color: #f6efff; background: #171124f5; border: 1px solid #65547d;
+  border-radius: .65rem; margin: .25rem auto .55rem; padding: .45rem .6rem; text-align: left;
+  position: relative; z-index: 1; width: min(100%, 62rem); min-width: 0; flex: none;
+  font-size: 13px; line-height: 1.45; box-sizing: border-box; pointer-events: auto;
+}
+[data-ha4="reward-tabs"] { display: flex; flex-wrap: wrap; gap: 6px; }
+[data-ha4="reward-type"] {
+  font: inherit; border: 1px solid #756092; border-radius: 6px; color: #f3eaff; padding: 4px 10px;
+  background: #332644; cursor: pointer; min-height: 32px; white-space: nowrap;
+}
+[data-ha4="reward-type"][aria-pressed="true"] { background: #f5d784; border-color: #fff0bc; color: #261b2f; font-weight: 700; }
+[data-ha4="reward-heading"] { color: #f2d387; font-weight: 700; cursor: pointer; padding: 4px 0; }
+[data-ha4="reward-tabs"] + details { margin-top: 4px; }
+[data-ha4="reward-list"] { max-height: min(28vh, 260px); overflow-y: auto; overscroll-behavior: contain; }
+[data-ha4="reward-group"] { padding: 5px 3px; }
+[data-ha4="reward-group"][hidden] { display: none; }
+[data-ha4="reward-title"] { color: #d6b5ff; font-size: 12px; }
+[data-ha4="reward-row"] { display: flex; justify-content: space-between; gap: 10px; padding-block: 3px; border-bottom: 1px solid #efe1ff19; }
+[data-ha4="reward-name"] { overflow-wrap: anywhere; min-width: 0; }
+[data-ha4="reward-count"] { color: #97f5db; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 600px) {
+  [data-ha4="gacha-report"] { padding: 5px; font-size: 12px; }
+  [data-ha4="reward-tabs"] { flex-wrap: nowrap; overflow-x: auto; }
+  [data-ha4="reward-type"] { padding: 5px 8px; }
+}
