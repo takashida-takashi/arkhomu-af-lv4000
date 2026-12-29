@@ -315,7 +315,10 @@
       for (const row of rows.children) {
         if (!card && row.children.length !== 2) continue;
         const [labelEl, valueEl] = card ? [row.querySelector("dt"), row.querySelector("dd")] : row.children;
-        const displayLabel = plain(labelEl).replace(/[★☆]/g, "").trim();
+        // OP estimates replace the native star run (★★★★) with a rating (★4.9).
+        const rawLabel = plain(labelEl);
+        const rating = rawLabel.match(/(?:★([1-5])\.\d|[★☆]+)$/);
+        const displayLabel = rating ? rawLabel.slice(0, rating.index).trim() : rawLabel;
         const label = labelFor(displayLabel);
         const value = valueFrom(nativeText(valueEl));
         if (!label || !value) continue;
@@ -326,7 +329,8 @@
           ? knownTraitKeys.find(key => labelFor(effectOption(key).label) === label)
           : Object.keys(parameters).map(key => "stat_" + key).find(key => effectOption(key).label === label);
         const gems = row.querySelector(".af-loot__gems");
-        const stars = (gems ? gems.querySelectorAll("i.on").length : (plain(labelEl).match(/★/g) ?? []).length);
+        const stars = gems ? gems.querySelectorAll("i.on").length :
+          rating?.[1] ? Number(rating[1]) : (rating?.[0].match(/★/g) ?? []).length;
         if (key && !metrics.has(key)) metrics.set(key, { ...value, stars });
         entries.push({ el: valueEl, value, displayLabel, stars, isTrait });
       }

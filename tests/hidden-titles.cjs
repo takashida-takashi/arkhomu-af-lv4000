@@ -7,5 +7,7 @@ assert.equal(titles.filter(row => row.id.startsWith("abyss_hell_")).length, 7);
 assert.ok(titles.filter(row => row.id.startsWith("abyss_hell_")).every(row => row.conditionText.includes("地獄のボス")));
 assert.match(titles.find(row => row.id === "slot_king_hit_30000").conditionText, /30,000/);
 assert.match(titles.find(row => row.id === "slot_king_true_ending").conditionText, /真エンディング/);
+assert.match(titles.find(row => row.id === "slot_scoop_hit_30000").conditionText, /スコップ物語で一撃 30,000 枚/);
+assert.match(titles.find(row => row.id === "slot_scoop_ending").conditionText, /スコップ物語でエンディング/);
 assert.ok(!titles.some(row => row.id === "hidden_rollback_veteran"));
 console.log("Hidden titles: abyss and Homunculus King additions, complete locked descriptions, unique IDs and withdrawn-title exclusion passed.");
