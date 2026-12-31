@@ -102,17 +102,29 @@
     for (const card of grid.querySelectorAll(":scope > [data-ha4-result-out]")) card.removeAttribute("data-ha4-result-out");
   }
 
-  function mount(grid, rows, filter, totals, node) {
+  function mount(grid, rows, kinds, filter, totals, node) {
     const groups = summarize(rows);
+    const cards = Array.from(grid.children);
+    // Null slots are native headings. Only retain a heading when every card
+    // beneath it matches: its original count would be wrong for a partial group.
+    const sections = [];
+    kinds.forEach((kind, index) => {
+      if (kind === null) sections.push({ index, kinds: new Set() });
+      else sections.at(-1)?.kinds.add(kind);
+    });
     const bar = node("div", "gacha-report");
     bar.addEventListener("click", event => event.stopPropagation());
     const choices = new Map();
     const list = node("div", "reward-list");
     function select(key) {
       for (const [id, button] of choices) button.setAttribute("aria-pressed", String(id === key));
-      Array.from(grid.children).forEach((card, index) => {
-        card.toggleAttribute("data-ha4-result-out", !!key && rows[index]?.kind !== key);
+      cards.forEach((card, index) => {
+        card.toggleAttribute("data-ha4-result-out", !!key && kinds[index] !== key);
       });
+      for (const section of sections) {
+        const complete = section.kinds.size === 1 && section.kinds.has(key);
+        cards[section.index].toggleAttribute("data-ha4-result-out", !!key && !complete);
+      }
       for (const entry of list.children) entry.hidden = !!key && entry.dataset.kind !== key;
       if (grid.parentElement.classList.contains("rv-gacha-many__scroll")) grid.parentElement.scrollTop = 0;
     }
@@ -172,7 +184,7 @@
       if (!root || !grid.isConnected) continue;
       const native = official(root);
       const filter = !native.filter;
-      const totals = !native.totals && !grid.matches(".rv-grid--mass");
+      const totals = !native.totals;
       const former = reports.get(grid);
       if (former && former.detail === detail && former.bar.parentElement === grid.parentElement &&
           former.filter === filter && former.totals === totals &&
@@ -183,11 +195,12 @@
         reports.delete(grid);
       }
       if (!filter && !totals) continue;
-      let rows;
-      try { rows = JSON.parse(detail).rows; } catch { continue; }
-      if (!Array.isArray(rows) || rows.length !== grid.childElementCount ||
+      let rows, kinds;
+      try { ({ rows, kinds } = JSON.parse(detail)); } catch { continue; }
+      if (!Array.isArray(rows) || !Array.isArray(kinds) || kinds.length !== grid.childElementCount ||
+          kinds.some(kind => kind !== null && typeof kind !== "string") ||
           rows.some(row => typeof row?.kind !== "string" || typeof row.label !== "string" || !Number.isFinite(row.amount))) continue;
-      const bar = mount(grid, rows, filter, totals, node);
+      const bar = mount(grid, rows, kinds, filter, totals, node);
       if (bar) reports.set(grid, { bar, detail, filter, totals, first: grid.firstElementChild, last: grid.lastElementChild });
     }
   }

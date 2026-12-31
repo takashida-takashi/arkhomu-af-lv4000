@@ -899,7 +899,7 @@
           extras?.readInventoryItem(name, props?.item, el);
           globalThis.hakoAfOPInsights?.render(el, props?.item, instance?.subTree);
         }
-        if (gacha?.report && (vnode.type === "div" || vnode.type === "ul")) extras.readGachaResult(gacha, el);
+        if (gacha?.report && (vnode.type === "div" || vnode.type === "ul")) extras.readGachaResult(gacha, el, vnode);
         if (gacha?.stats && name === "RevealCard") {
           extras.readGachaCard(gacha, vnode, props, el, snapshot, cachedPower, configFromCache);
         }

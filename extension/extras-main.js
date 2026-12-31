@@ -1013,18 +1013,37 @@
     return { items: props.resultItems, ticket, stats: options.gacha && (modern || ticket), report: report ? props : null };
   }
 
-  function readGachaResult(stage, grid) {
+  // The game gives each stack a stable key and renders a keyed fragment for
+  // each visible card. Reading those fragments keeps the native category order.
+  function stackedCardKinds(grid, vnode, byKey) {
+    const fragments = vnode?.children?.[0]?.children;
+    if (!Array.isArray(fragments) || fragments.length !== byKey.size) return null;
+    const kinds = [];
+    for (const fragment of fragments) {
+      const kind = byKey.get(fragment.key);
+      if (!kind || !Array.isArray(fragment.children)) return null;
+      byKey.delete(fragment.key);
+      const [heading, card] = fragment.children;
+      if (heading?.el === grid.children[kinds.length] && heading.el?.matches?.(".rv-gacha-many__group")) kinds.push(null);
+      if (!kinds.length || card?.el !== grid.children[kinds.length] || !card?.el?.matches?.(".rv-card")) return null;
+      kinds.push(kind);
+    }
+    return kinds.length === grid.childElementCount ? kinds : null;
+  }
+
+  function readGachaResult(stage, grid, vnode) {
     const result = stage.report;
     if (!result || !grid.matches(".rv-grid,.multi-result-grid,.fx-agreveal__grid")) return;
-    const mass = grid.classList.contains("rv-grid--mass");
+    const mass = grid.matches(".rv-grid--mass");
     const cards = Array.from(grid.children);
-    if (grid.matches(".rv-grid") && !cards.every(el => el.matches(".rv-card.rv-card--revealed"))) return;
-    if (!cards.length || (grid.matches(".rv-grid") && !grid.closest(".rv-gacha-many")?.querySelector(".rv-gacha-many__chips"))) return;
+    if (grid.matches(".rv-grid")) {
+      if (!grid.closest(".rv-gacha-many")?.querySelector(".rv-gacha-many__chips")) return;
+      if (!cards.every(el => el.matches(".rv-card.rv-card--revealed") || mass && el.matches("h3.rv-gacha-many__group"))) return;
+    }
+    if (!cards.length) return;
     if (grid.matches(".multi-result-grid") && !cards.every(el => el.matches(".multi-result-card.is-revealed"))) return;
     if (grid.matches(".fx-agreveal__grid") && !cards.every(el => el.matches("li") && el.querySelector(":scope > .fx-agreveal__card--revealed"))) return;
-    // The game already stacks common rewards in large draws. Preserve its order
-    // and let it display quantities. Abort if an update changes the stack mapping.
-    const rows = [], seen = new Set();
+    const rows = [], stacks = mass ? new Map() : null;
     for (let i = 0; i < result.rewards.length; i++) {
       const reward = result.rewards[i], label = result.resultLabels[i];
       if (!reward?.kind || typeof label !== "string" || !label.trim()) return;
@@ -1032,18 +1051,19 @@
       const special = Array.isArray(reward.customTraits) && reward.customTraits.length > 0;
       const key = kind === "gold" ? "gold" : kind === "resource" ? resourceKey :
         kind === "recipe" ? recipeId ?? resultMonsterId : kind === "item" && !special ? itemId : null;
-      if (mass && key) {
-        const id = kind + ":" + key;
-        if (seen.has(id)) continue;
-        seen.add(id);
+      if (stacks) {
+        const stack = kind === "gold" ? kind : key ? kind + ":" + key : null;
+        stacks.set(stack ? "s-" + stack : "r-" + i, kind);
       }
-      const points = typeof label === "string" && label.match(/・Pt([\d,]+)）$/)?.[1].replaceAll(",", "");
+      const points = label.match(/・Pt([\d,]+)）$/)?.[1].replaceAll(",", "");
       const count = Number(kind === "permanent_skill" ? skillPoint ?? points : reward.amount);
       rows.push({ kind, label, key: key ?? (kind === "egg" && !special ? itemId :
         kind === "permanent_skill" && skillId ? skillEffect + ":" + skillId : kind === "skin" ? monsterId : undefined),
         amount: Number.isFinite(count) && count > 0 ? count : 1, special });
     }
-    if (rows.length === cards.length) publish(grid, "hako-af:gacha-result", { rows });
+    // Sum the original rewards, but filter only the rendered cards.
+    const kinds = stacks ? stackedCardKinds(grid, vnode, stacks) : rows.map(row => row.kind);
+    if (kinds?.length === cards.length) publish(grid, "hako-af:gacha-result", { rows, kinds });
   }
 
   function readGachaCard(stage, vnode, props, el, artifactSnapshot, powerOf, requestPower) {

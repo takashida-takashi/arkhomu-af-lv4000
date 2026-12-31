@@ -10,6 +10,11 @@ async function run({ count = 6000, prefilled = 0, pulls = 1000, cancelAt, failAt
   const plan = { enabled: true }, selected = new Map();
   const items = Array.from({ length: count }, (_, index) => ({ id: "AF " + index, power: 1000, m_items: { rank: 10 }, _artifact: {} }));
   const protectedItems = ["is_equipped", "is_favorite", "is_protected"].map(flag => ({ id: flag, power: 100000, m_items: { rank: 10 }, _artifact: { [flag]: true } }));
+  // Native equipment presets are reorderable and now include slots 11–30.
+  const presets = Array.from({ length: 30 }, (_, index) => ({ name: "AF " + index, artifactIds: [] }));
+  const saved = { ...items[0], id: "saved-in-last-preset", power: 999999 };
+  presets[29].artifactIds.push(saved.id);
+  protectedItems.unshift(saved);
   for (const item of items.slice(0, prefilled)) selected.set(item.id, item);
   const auto = {}, option = { value: "5000", disabled: false, parentElement: { parentElement: { parentElement: auto } } };
   const root = { isConnected: true, querySelector: selector => selector === "#agacha-auto-set" ? option :
@@ -24,7 +29,7 @@ async function run({ count = 6000, prefilled = 0, pulls = 1000, cancelAt, failAt
   state = { classic: true, root, candidates: { value: [...items, ...protectedItems] },
     cartItems: { get value() { return [...selected.values()]; } }, power: item => item.power,
     store: { isArtifactsLoaded: true, isArtifactFavoriteUpdating: () => false },
-    presets: { isReady: true, presets: [] }, powerReady: true,
+    presets: { isReady: true, presets }, powerReady: true,
     grid: { vnode: { el: { isConnected: true }, children: { default: ({ item }) => ({ props: { item, onClick: () => toggle(item) } }) } } }, message: "" };
   const api = scope.hakoAfGachaSets.start({ dependencies() {}, readThrough() {}, currentPlan: () => plan });
   await api.useSets(state, pulls);

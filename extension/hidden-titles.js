@@ -64,11 +64,7 @@
     ["abyss_hell_giant_tomb","天を担う巨人を越えし者","#e7d3b0","explore","深淵ダンジョン「巨人の石墓」の地獄のボスを倒すと解放"],
     ["abyss_hell_god_garden","神の獣を鎮めし者","#fef9c3","explore","深淵ダンジョン「神の庭」の地獄のボスを倒すと解放"],
     ["abyss_hell_origin_swamp","命の源から還りし者","#a8a29e","explore","深淵ダンジョン「始まりの沼」の地獄のボスを倒すと解放"],
-    ["abyss_hell_sun_tomb","昼夜の龍を眠らせし者","#fdba74","explore","深淵ダンジョン「太陽の墓」の地獄のボスを倒すと解放"],
-    ["slot_king_hit_30000","黄金郷の王","#facc15","money","スロットのホムンクルス王で一撃 30,000 枚で解放"],
-    ["slot_king_true_ending","仮面の王の盟友","#facc15","money","スロットのホムンクルス王で真エンディングを迎えると解放"],
-    ["slot_scoop_hit_30000","大地を掘り尽くす者","#facc15","money","スロットのスコップ物語で一撃 30,000 枚で解放"],
-    ["slot_scoop_ending","三匹の相棒","#34d399","money","スロットのスコップ物語でエンディングを迎えると解放"]
+    ["abyss_hell_sun_tomb","昼夜の龍を眠らせし者","#fdba74","explore","深淵ダンジョン「太陽の墓」の地獄のボスを倒すと解放"]
   ].map(([id, label, color, theme, conditionText]) => ({
     id, label, color, theme, conditionText,
     category: "hidden", condition: { type: "achievement" }, hidden: true, unlocked: false

@@ -20,7 +20,7 @@
     expedition: `${names.expedition}（弁当の配分・経過時間）`,
     hiddenTitles: `${names.hiddenTitles}（未取得の隠し称号）`,
     gacha: `${names.gacha}（AFガチャ・スーパーガチャの性能表示）`,
-    gachaReport: "AFガチャ結果の種類別表示・獲得集計",
+    gachaReport: "AFガチャ結果の種類別表示・獲得集計（1,000連対応）",
     recipeColumns: "アイテム錬金の3列表示（PC）",
     matingList: "合成のホムンクルス一覧を広く表示（PC）",
     skipGachaReveal: "AFガチャの演出を省略（結果をすぐ表示）",
