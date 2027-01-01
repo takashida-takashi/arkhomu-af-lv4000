@@ -887,6 +887,12 @@
       const home = /^\/(?:f\/?|(?:f\/)?home\/?)?$/.test(location.pathname);
       const top = document.querySelector(".fx-topbar,.layout-header") ?? (home ? document.querySelector("#__nuxt header") : null);
       const anchor = home ? document.querySelector(homeRoot) ?? document.querySelector("#__nuxt main") : null;
+      if (anchor) {
+        // Keep the game's event buttons in place so Vue can add/remove them and open their dialogs.
+        const count = anchor.querySelectorAll(".home-notice-bar--green").length;
+        const columns = String(Math.max(1, count));
+        if (anchor.style.getPropertyValue("--ha4-events") !== columns) anchor.style.setProperty("--ha4-events", columns);
+      }
       const label = enabled("daily") && dailyText();
       if (label && (top || home && anchor)) {
         dailyChip ??= node("div", "daily-balance");

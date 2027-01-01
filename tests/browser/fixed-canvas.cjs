@@ -21,7 +21,30 @@ async function run(engine) {
   await page.waitForFunction(()=>!document.querySelector('main').hasAttribute('data-ha4-fit-canvas'));assert.equal(Number.parseFloat((await geometry()).scale),0.778543,'Keep the native unscaled mode');
   await page.evaluate(()=>{document.querySelector('main').style.overflow='auto';document.querySelector('main').scrollTop=40;document.dispatchEvent(new Event('hako-af:power-ready'));});
   await page.waitForFunction(()=>!document.querySelector('main').hasAttribute('data-ha4-fixed-viewport'));
-  assert.equal(await page.locator('#draft').inputValue(),'入力途中の内容');assert.deepEqual(errors,[]);
+  assert.equal(await page.locator('#draft').inputValue(),'入力途中の内容');
+  await page.evaluate(() => {
+    const root = document.querySelector('.fixed-layout-container');
+    root.setAttribute('data-home-tutorial-root', '');
+    const column = document.createElement('div');
+    column.className = 'flex flex-col';
+    column.style.cssText = 'width:1100px;height:380px';
+    column.innerHTML = '<nav class="home-notice-bar home-notice-bar--green"><button>正月イベント 01/04 23:59まで開催</button></nav>' +
+      '<nav class="home-notice-bar home-notice-bar--green"><button>クリスマスイベント 受け取り 01/31 23:59まで</button></nav>' +
+      '<nav aria-label="国のお知らせ"><ul><li>国のお知らせ</li></ul></nav><section class="home-facility-menu" style="min-height:0;flex:1"></section>';
+    root.append(column);
+    const style = document.createElement('style');
+    style.textContent = '.flex {display:flex;flex-direction:column;gap:16px}.home-notice-bar--green {display:flex;width:100%;padding:6px 12px}.home-notice-bar--green button{min-height:36px}';
+    document.head.append(style);
+  });
+  const menu = page.locator('.home-facility-menu');
+  await page.waitForFunction(() => {
+    const bars = document.querySelectorAll('.home-notice-bar--green');
+    return bars[0].offsetTop === bars[1].offsetTop && bars[0].offsetLeft < bars[1].offsetLeft;
+  });
+  assert.ok(await menu.evaluate(el => el.offsetHeight >= 260 && el.offsetWidth === 1100));
+  await page.locator('.home-notice-bar--green').first().evaluate(el => el.remove());
+  await page.waitForFunction(() => document.querySelector('.home-notice-bar--green').offsetWidth === 1100);
+  assert.deepEqual(errors,[]);
   console.log(engine+': fixed canvas fits the actual viewport; hidden outer scroll resets while content scroll, drafts, unscaled mode and normal scrolling stay intact');
  }finally{await context.close();}
 }

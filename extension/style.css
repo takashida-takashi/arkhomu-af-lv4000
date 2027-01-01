@@ -1211,12 +1211,12 @@ textarea[data-ha4="training-input"] { width: 100%; resize: vertical; }
 [data-ha4="extra-note"] { color: #c5b9d6; font-size: 12px; }
 
 [data-ha4="home-alerts"] {
-  padding: 9px 12px;
+  padding: 3px 12px;
   border: 1px solid #70508a;
   border-radius: 8px;
   background: #21192e;
   color: #f7edff;
-  margin: 6px 0;
+  margin: 0;
 }
 [data-ha4="explore-status"] {
   display: flex;
@@ -1294,14 +1294,47 @@ textarea[data-ha4="training-input"] { width: 100%; resize: vertical; }
 [data-ha4="explore-match-legend"][data-color="white"] { color: #fff; }
 [data-ha4="explore-match-legend"][data-color="gold"] { color: #ffe7ab; }
 [data-ha4="extra-actions"] { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-block: 5px; }
-[data-ha4="extra-alert-list"] { padding: 0; list-style: none; margin: 5px 0 0; }
+/* The desktop menu shares the remaining height with seasonal and national notices. */
+[data-home-tutorial-root] :has(> .home-facility-menu) {
+  row-gap: 6px;
+}
+[data-home-tutorial-root] [aria-label="国のお知らせ"]:has([data-ha4-hidden-alert]):not(:has(li:not([data-ha4-hidden-alert]))) {
+  display: none;
+}
+:is([data-home-tutorial-root], [data-home-tutorial-root] div):has(> .home-notice-bar--green) {
+  display: grid;
+  grid-template-columns: repeat(var(--ha4-events, 1), minmax(0, 1fr));
+  column-gap: 6px;
+}
+[data-home-tutorial-root] :has(> .home-notice-bar--green):has(> .home-facility-menu) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+[data-home-tutorial-root] :has(> [aria-label="国のお知らせ"] li:not([data-ha4-hidden-alert])) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+:is([data-home-tutorial-root], [data-home-tutorial-root] div):has(> .home-notice-bar--green) > :not(.home-notice-bar--green),
+[data-home-tutorial-root]:has(> .home-notice-bar--green) > .contents > * {
+  grid-column: 1 / -1;
+}
+[data-home-tutorial-root] nav.home-notice-bar--green {
+  min-width: 0;
+  padding: 3px 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+[data-home-tutorial-root] nav.home-notice-bar--green > button {
+  flex-wrap: nowrap;
+  min-width: max-content;
+  white-space: nowrap;
+}
+[data-home-tutorial-root].fixed-layout-container:has(> [data-ha4="home-alerts"]) { row-gap: 8px; }
+[data-ha4="extra-alert-list"] { padding: 0; list-style: none; margin: 2px 0 0; }
 [data-ha4="home-alerts"] {
   box-sizing: border-box;
   flex: none;
   align-self: stretch;
   min-inline-size: 0;
   max-inline-size: 100%;
-  padding-block: 6px;
 }
 [data-ha4="home-alerts"] > summary { margin: 0; }
 [data-ha4="extra-alert-list"] {
@@ -1311,7 +1344,7 @@ textarea[data-ha4="training-input"] { width: 100%; resize: vertical; }
   overflow-wrap: anywhere;
   scrollbar-gutter: stable;
 }
-[data-ha4="extra-alert"] { padding-block: 2px; }
+[data-ha4="extra-alert"] { padding-block: 1px; }
 [data-ha4="extra-open-shop"] {
   border: 0;
   padding: 0;
