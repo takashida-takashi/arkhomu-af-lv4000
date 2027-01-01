@@ -1042,6 +1042,22 @@ li:has(> [data-ha4="explore-card"][data-matches]) { position: relative; }
 }
 [data-ha4="training-detail-route"] { color: #a8f3df; overflow-wrap: anywhere; }
 [data-ha4="training-detail-route"]:empty { display: none; }
+/* The classic detail shares a fixed-height column with the native tabs.
+   Keep actions above the tab content regardless of which script runs first. */
+.flex-col[data-ha4-stat-member] {
+  min-height: 0;
+  overflow-y: auto;
+}
+.flex-col[data-ha4-stat-member] > :nth-child(1 of :not([data-ha4])) { order: -4; }
+.flex-col[data-ha4-stat-member] > [data-ha4="training-detail"] { order: -3; }
+.flex-col[data-ha4-stat-member] > [data-ha4="extra-button"] { order: -2; align-self: flex-start; }
+.flex-col[data-ha4-stat-member] > [data-ha4="stat-copy-actions"] { order: -1; }
+.flex-col[data-ha4-stat-member] > :is([data-ha4="training-detail"], [data-ha4="extra-button"], [data-ha4="stat-copy-actions"]) {
+  flex-shrink: 0;
+  margin-block: 0;
+}
+.flex-col[data-ha4-stat-member] > .custom-scrollbar { min-height: min(12rem, 50%); }
+[data-ha4="training-detail"] > [data-ha4="training-mother"] { order: -1; }
 [data-ha4="training-edit-target"][hidden] { display: none; }
 [data-ha4="training-mother"][aria-pressed="true"] { border-color: #66d6ae; color: #b6f2df; }
 [data-ha4="training-bulk"] {

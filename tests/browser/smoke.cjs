@@ -12,17 +12,19 @@ const assets = {
 };
 function fixture(classic) {
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <style>body{font:14px sans-serif}button,input{margin:4px;padding:6px}article{max-width:600px}</style>
+  <style>body{font:14px sans-serif}button,input{margin:4px;padding:6px}article{max-width:600px}
+  article.flex-col{display:flex;flex-direction:column;height:340px;gap:12px}
+  article.flex-col>header{flex:none}article.flex-col>.custom-scrollbar{height:500px;overflow-y:auto}</style>
   <script type="importmap">{"imports":{"#entry":"/_nuxt/entry.js"}}</script><div id="__nuxt"></div>
   <script>${vue}</script><script>
   const Vue=VueRuntimeDOM,{h,ref,reactive,createApp}=Vue,classic=${classic},mode=ref('pve');
   const member=reactive({user_monster_id:'owned',monster_id:'test',level:100,generation_value:100,m_monsters:{id:'test',rank:3,name_key:'TEST'},mockActive:[{id:'A'}],mockPassive:[{id:'B'}],permanent_skills:[]});
   const Toggle={__name:'SkillReserveToggle',props:['name','reserved'],setup:p=>()=>h('button',{class:'skill-reserve-toggle',role:'switch','aria-checked':p.reserved},p.name)};
   const Editor={__name:'FlexMonsterSkillEditor',props:['groups','api','reserveEnabled','pending'],setup:p=>()=>h('div',{class:'fx-skedit'},p.groups.flatMap(g=>[...g.inUse,...g.reserved].map(item=>h('div',{'data-fx-drag-id':g.type+':'+item.id},h(Toggle,{name:p.api.name(g.type,item),reserved:g.reserved.includes(item)})))))};
-  const Detail={__name:classic?'MonsterDetailPanel':'FlexMonsterDetail',props:['monster','maskSkills'],setup:()=>()=>h('article',{class:classic?'detail-pc-fonts':'fx-mdetail'},[
+  const Detail={__name:classic?'MonsterDetailPanel':'FlexMonsterDetail',props:['monster','maskSkills'],setup:()=>()=>h(Vue.Fragment,[h('article',{class:classic?'detail-pc-fonts flex-col':'fx-mdetail'},[
     h('header',{class:classic?'detail-pc-fonts':'fx-mdetail__head'},h('h2','個体詳細')),h('div',{'data-skill-set-switch':''},['pve','pvp','official'].map(key=>h('button',{'data-skill-set-mode':key,'aria-pressed':mode.value===key,onClick:()=>mode.value=key},key))),
-    classic?h('div',['A','B'].map((id,index)=>h('section',{class:'w-full'},[h('div',{class:'skill-header'},[h('span',index?'パッシブ':'アクティブ'),h('img',{class:'skill-header-icon',src:'/skill'+index+'.png'})]),h(Toggle,{name:id,reserved:mode.value==='official'?index===1:mode.value==='pvp'?index===0:false})])))
-      :h(Editor,{reserveEnabled:true,pending:false,groups:[{type:'active',inUse:mode.value==='pvp'?[]:[{id:'A'}],reserved:mode.value==='pvp'?[{id:'A'}]:[]},{type:'passive',inUse:mode.value==='official'?[]:[{id:'B'}],reserved:mode.value==='official'?[{id:'B'}]:[]}],api:{name:(_,item)=>item.id,canReserve:()=>true}}),h('p','体力 1,234')])};
+    classic?h('div',{class:'custom-scrollbar'},['A','B'].map((id,index)=>h('section',{class:'w-full'},[h('div',{class:'skill-header'},[h('span',index?'パッシブ':'アクティブ'),h('img',{class:'skill-header-icon',src:'/skill'+index+'.png'})]),h(Toggle,{name:id,reserved:mode.value==='official'?index===1:mode.value==='pvp'?index===0:false})])))
+      :h(Editor,{reserveEnabled:true,pending:false,groups:[{type:'active',inUse:mode.value==='pvp'?[]:[{id:'A'}],reserved:mode.value==='pvp'?[{id:'A'}]:[]},{type:'passive',inUse:mode.value==='official'?[]:[{id:'B'}],reserved:mode.value==='official'?[{id:'B'}]:[]}],api:{name:(_,item)=>item.id,canReserve:()=>true}}),h('p','体力 1,234')])])};
   const Slots={__name:classic?'PartyFormationPanel':'FlexPartySlots',props:['party','currentPartyIndex'],setup:()=>()=>h('section',classic?[h('div',{role:'region','aria-label':'パーティ'},h('div',h('button','編成操作')))]:['前衛'])};
   const app=createApp({render:()=>h('main',[h('header',{class:'fx-topbar'},h('button',{class:'fx-topbar__settings'},'設定')),h(Detail,{monster:member,maskSkills:false}),
     classic?h(Slots,{party:[member,null,null,null,null,null],currentPartyIndex:1}):h('section',{class:'fx-party__panel','aria-label':'探索の編成'},[h(Slots,{party:[member,null,null,null,null,null]}),h('div',{class:'fx-party__actions'},h('button','編成操作'))])])});
@@ -50,6 +52,23 @@ async function run(name) {
     async function copied() { return name === "webkit" ? page.evaluate(() => window.testCopiedText) : page.evaluate(() => navigator.clipboard.readText()); }
     for (const classic of [true, false]) {
       await page.goto(origin + "/monsters" + (classic ? "?classic" : ""));
+      const mother = page.getByRole("button", { name: "世代上げ母体に指定", exact: true });
+      await mother.waitFor();
+      if (classic) {
+        const panel = page.locator("article");
+        for (const label of ["世代上げ母体に指定", "拡張育成ルートを読み込む", "この個体を共有", "拡張コピー", "この個体をシミュレート"]) {
+          const control = panel.getByRole("button", { name: label, exact: true });
+          await control.waitFor();
+          assert.ok(await control.evaluate(button => {
+            const rect = button.getBoundingClientRect(), detail = button.closest("article");
+            return rect.top >= detail.querySelector("header").getBoundingClientRect().bottom &&
+              rect.bottom <= Math.min(detail.getBoundingClientRect().bottom, detail.querySelector(".custom-scrollbar").getBoundingClientRect().top);
+          }), label + " must fit between the header and native tabs");
+        }
+      }
+      await mother.click();
+      await page.getByRole("button", { name: "世代上げ母体の指定を解除" }).click();
+      await mother.waitFor();
       for (const mode of ["pve", "pvp", "official"]) {
         await page.getByRole("button", { name: mode, exact: true }).click();
         await page.getByLabel("プリセット名", { exact: true }).fill(mode + "保存");
